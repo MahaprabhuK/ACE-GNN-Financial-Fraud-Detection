@@ -216,3 +216,18 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ============================
+# ACE-GNN Project
+# ============================
+
+# Dataset (download locally, don't commit)
+data/raw/
+data/processed/
+
+# Trained models
+results/models/
+
+# Large output files
+results/figures/
+results/metrics/
