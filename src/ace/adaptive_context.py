@@ -2,9 +2,10 @@ from pathlib import Path
 import pickle
 import networkx as nx
 
-# ----------------------------------------------------
-# Project Paths
-# ----------------------------------------------------
+
+# ============================================================
+# PROJECT PATHS
+# ============================================================
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -15,24 +16,129 @@ GRAPH_PATH = (
     / "transaction_graph.pkl"
 )
 
-# ----------------------------------------------------
-# Load Graph
-# ----------------------------------------------------
+
+# ============================================================
+# LOAD GRAPH
+# ============================================================
 
 def load_graph():
     with open(GRAPH_PATH, "rb") as f:
-        graph = pickle.load(f)
-
-    return graph
+        return pickle.load(f)
 
 
-# ----------------------------------------------------
-# Adaptive Context Extraction
-# ----------------------------------------------------
+# ============================================================
+# NODE COMPLEXITY
+# ============================================================
 
-def get_neighbors(graph, node_id, hops=2):
+def calculate_complexity(graph, node_id):
     """
-    Returns all unique neighbors within the specified
+    Calculate a structural complexity score for a transaction.
+
+    The score currently uses:
+        1. Node degree
+        2. Local neighbourhood density
+        3. Temporal activity
+
+    This is an initial ACE implementation.
+    """
+
+    degree = graph.degree(node_id)
+
+    # --------------------------------------------------------
+    # Local neighbourhood
+    # --------------------------------------------------------
+
+    neighbours = set()
+
+    neighbours.update(graph.successors(node_id))
+    neighbours.update(graph.predecessors(node_id))
+
+    local_degree = len(neighbours)
+
+    if local_degree > 1:
+
+        local_graph = graph.subgraph(neighbours)
+
+        density = nx.density(
+            local_graph.to_undirected()
+        )
+
+    else:
+
+        density = 0.0
+
+    # --------------------------------------------------------
+    # Time information
+    # --------------------------------------------------------
+
+    node_data = graph.nodes[node_id]
+
+    time_step = node_data.get(
+        "time_step",
+        0
+    )
+
+    # --------------------------------------------------------
+    # Structural complexity
+    # --------------------------------------------------------
+
+    # Degree contribution
+    degree_score = min(
+        degree / 10.0,
+        1.0
+    )
+
+    # Density already lies between 0 and 1
+    density_score = density
+
+    # Time contribution is deliberately small.
+    # It represents temporal context rather than
+    # claiming that later transactions are inherently
+    # more complex.
+    time_score = min(
+        time_step / 49.0,
+        1.0
+    )
+
+    complexity = (
+        0.6 * degree_score
+        + 0.3 * density_score
+        + 0.1 * time_score
+    )
+
+    return complexity
+
+
+# ============================================================
+# ADAPTIVE HOP SELECTION
+# ============================================================
+
+def select_hops(complexity):
+    """
+    Select context depth according to complexity.
+
+    Low complexity    -> 1 hop
+    Medium complexity -> 2 hops
+    High complexity   -> 3 hops
+    """
+
+    if complexity < 0.30:
+        return 1
+
+    elif complexity < 0.60:
+        return 2
+
+    else:
+        return 3
+
+
+# ============================================================
+# GET NEIGHBOURS
+# ============================================================
+
+def get_neighbors(graph, node_id, hops):
+    """
+    Return unique neighbours within the requested
     number of hops.
     """
 
@@ -45,16 +151,27 @@ def get_neighbors(graph, node_id, hops=2):
 
         for node in frontier:
 
-            successors = set(graph.successors(node))
-            predecessors = set(graph.predecessors(node))
+            successors = set(
+                graph.successors(node)
+            )
 
-            neighbors = successors | predecessors
+            predecessors = set(
+                graph.predecessors(node)
+            )
 
-            next_frontier.update(neighbors)
+            neighbours = (
+                successors | predecessors
+            )
+
+            next_frontier.update(
+                neighbours
+            )
 
         next_frontier -= visited
 
-        visited.update(next_frontier)
+        visited.update(
+            next_frontier
+        )
 
         frontier = next_frontier
 
@@ -62,31 +179,86 @@ def get_neighbors(graph, node_id, hops=2):
 
     return list(visited)
 
-def score_neighbors(graph, neighbors):
+
+# ============================================================
+# SCORE NEIGHBOURS
+# ============================================================
+
+def score_neighbors(graph, neighbours):
     """
-    Assign a score to each neighbor based on its graph degree.
-    Higher degree = higher importance.
+    Score neighbours using graph degree.
     """
 
     scores = {}
 
-    for node in neighbors:
+    for node in neighbours:
+
         scores[node] = graph.degree(node)
 
     return scores
 
-def extract_subgraph(graph, node_id, hops=2, top_k=10):
+
+# ============================================================
+# ADAPTIVE SUBGRAPH
+# ============================================================
+
+def extract_adaptive_subgraph(
+    graph,
+    node_id,
+    top_k=10
+):
     """
-    Extract an adaptive subgraph around a node.
+    Extract a transaction-specific adaptive subgraph.
+
+    Steps:
+        1. Calculate complexity
+        2. Select hop depth
+        3. Find neighbours
+        4. Rank neighbours
+        5. Select top-k
+        6. Build induced subgraph
     """
 
-    # Step 1: Get neighbors
-    neighbors = get_neighbors(graph, node_id, hops)
+    # --------------------------------------------------------
+    # Step 1: Complexity
+    # --------------------------------------------------------
 
-    # Step 2: Score neighbors
-    scores = score_neighbors(graph, neighbors)
+    complexity = calculate_complexity(
+        graph,
+        node_id
+    )
 
-    # Step 3: Select Top-K
+    # --------------------------------------------------------
+    # Step 2: Adaptive hop selection
+    # --------------------------------------------------------
+
+    hops = select_hops(
+        complexity
+    )
+
+    # --------------------------------------------------------
+    # Step 3: Get neighbours
+    # --------------------------------------------------------
+
+    neighbours = get_neighbors(
+        graph,
+        node_id,
+        hops
+    )
+
+    # --------------------------------------------------------
+    # Step 4: Score neighbours
+    # --------------------------------------------------------
+
+    scores = score_neighbors(
+        graph,
+        neighbours
+    )
+
+    # --------------------------------------------------------
+    # Step 5: Select top-k
+    # --------------------------------------------------------
+
     ranked = sorted(
         scores.items(),
         key=lambda x: x[1],
@@ -95,45 +267,84 @@ def extract_subgraph(graph, node_id, hops=2, top_k=10):
 
     selected_nodes = [node_id]
 
-    for node, _ in ranked[:top_k]:
-        selected_nodes.append(node)
+    selected_nodes.extend(
+        node
+        for node, _ in ranked[:top_k]
+    )
 
-    # Step 4: Build induced subgraph
-    subgraph = graph.subgraph(selected_nodes).copy()
+    # --------------------------------------------------------
+    # Step 6: Build subgraph
+    # --------------------------------------------------------
 
-    return subgraph
+    subgraph = graph.subgraph(
+        selected_nodes
+    ).copy()
 
-# ----------------------------------------------------
-# Test
-# ----------------------------------------------------
+    return (
+        subgraph,
+        complexity,
+        hops
+    )
+
+
+# ============================================================
+# TEST
+# ============================================================
 
 if __name__ == "__main__":
 
-    G = load_graph()
+    graph = load_graph()
 
     print("=" * 60)
-    print("Transaction Graph Loaded")
+    print("ADAPTIVE CONTEXT EXTRACTION")
     print("=" * 60)
 
-    print(f"Nodes : {G.number_of_nodes():,}")
-    print(f"Edges : {G.number_of_edges():,}")
-
-    # ------------------------------------------------
-
-    sample_node = list(G.nodes())[0]
-
-    subgraph = extract_subgraph(
-        G,
-        sample_node,
-        hops=2,
-        top_k=5
+    print(
+        f"Nodes : {graph.number_of_nodes():,}"
     )
 
-    print("\nAdaptive Subgraph")
+    print(
+        f"Edges : {graph.number_of_edges():,}"
+    )
 
-    print(f"Nodes : {subgraph.number_of_nodes()}")
-    print(f"Edges : {subgraph.number_of_edges()}")
+    # --------------------------------------------------------
+    # Test several transactions
+    # --------------------------------------------------------
 
-    print("\nNodes")
+    sample_nodes = list(
+        graph.nodes()
+    )[:5]
 
-    print(list(subgraph.nodes()))
+    for node_id in sample_nodes:
+
+        subgraph, complexity, hops = (
+            extract_adaptive_subgraph(
+                graph,
+                node_id,
+                top_k=10
+            )
+        )
+
+        print("\n" + "-" * 60)
+
+        print(
+            f"Transaction : {node_id}"
+        )
+
+        print(
+            f"Complexity  : {complexity:.4f}"
+        )
+
+        print(
+            f"Selected hops : {hops}"
+        )
+
+        print(
+            f"Subgraph nodes : "
+            f"{subgraph.number_of_nodes()}"
+        )
+
+        print(
+            f"Subgraph edges : "
+            f"{subgraph.number_of_edges()}"
+        )
