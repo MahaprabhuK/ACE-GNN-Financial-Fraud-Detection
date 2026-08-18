@@ -35,7 +35,7 @@ EPOCHS = 10
 
 # First pipeline test.
 # Change to None only after this run succeeds.
-TRAIN_LIMIT = 1000
+TRAIN_LIMIT = None
 
 TOP_K = 10
 
