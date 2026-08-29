@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 import pickle
 import random
 import time
@@ -31,7 +31,7 @@ from src.models.gnn_model import GCNModel
 SEED = 42
 
 BATCH_SIZE = 64
-EPOCHS = 10
+EPOCHS = 100
 
 # First pipeline test.
 # Change to None only after this run succeeds.
@@ -226,7 +226,7 @@ feature_columns = [
 
 
 # ============================================================
-# SUBGRAPH → PYTORCH GEOMETRIC
+# SUBGRAPH â†’ PYTORCH GEOMETRIC
 # ============================================================
 
 def subgraph_to_pyg(

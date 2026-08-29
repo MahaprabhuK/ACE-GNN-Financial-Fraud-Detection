@@ -1,0 +1,22 @@
+# Core (pinned to the exact versions this project was validated with)
+torch==2.13.0
+torch-geometric==2.8.0.post1
+networkx==3.6.1
+numpy==2.5.1
+pandas==3.0.5
+scikit-learn==1.9.0
+
+# Dashboard
+streamlit==1.60.0
+plotly==6.9.0
+
+# Evaluation figures + tests
+matplotlib==3.11.1
+pytest==9.1.1
+
+# Notes
+# - On Windows with CUDA, install torch via:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu130
+#   then the rest of this file resolves normally.
+# - torch-geometric works without the optional pyg-lib/scatter extras
+#   for GCNConv at these versions.

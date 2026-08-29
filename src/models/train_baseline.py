@@ -19,7 +19,7 @@ from sklearn.metrics import (
 
 from torch_geometric.data import Data
 
-from gnn_model import GCNModel
+from src.models.gnn_model import GCNModel
 
 
 # ============================================================

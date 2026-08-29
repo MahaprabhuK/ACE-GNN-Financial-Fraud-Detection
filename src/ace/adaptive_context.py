@@ -27,6 +27,26 @@ def load_graph():
 
 
 # ============================================================
+# CALIBRATED WEIGHTS
+#
+# Fitted by src/evaluation/calibrate_ace.py via logistic
+# regression against illicitness on 15k labelled nodes,
+# magnitude-normalised (results/metrics/ace_calibration.json).
+#
+# Note the fitted SIGNS: degree (-) and density (-) correlate
+# negatively with fraud — illicit activity concentrates in
+# low-degree periphery. Complexity therefore routes context
+# depth; it does not score fraud risk itself.
+# ============================================================
+
+ACE_WEIGHTS = {
+    "degree": 0.7665,
+    "density": 0.2237,
+    "time": 0.0098,
+}
+
+
+# ============================================================
 # NODE COMPLEXITY
 # ============================================================
 
@@ -101,9 +121,9 @@ def calculate_complexity(graph, node_id):
     )
 
     complexity = (
-        0.6 * degree_score
-        + 0.3 * density_score
-        + 0.1 * time_score
+        ACE_WEIGHTS["degree"] * degree_score
+        + ACE_WEIGHTS["density"] * density_score
+        + ACE_WEIGHTS["time"] * time_score
     )
 
     return complexity
