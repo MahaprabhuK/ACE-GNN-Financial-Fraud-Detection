@@ -1,0 +1,34 @@
+{
+  "pattern_a_repeated": {
+    "pattern": "Pattern A (Repeated Requests)",
+    "total_requests": 1500,
+    "unique_transactions": 500,
+    "no_cache_time_s": 2.6434743000136223,
+    "cache_time_s": 0.9504731000051834,
+    "time_saved_s": 1.693001200008439,
+    "latency_reduction_pct": 64.04454925095034,
+    "no_cache_avg_latency_ms": 1.7623162000090815,
+    "cache_avg_latency_ms": 0.6336487333367888,
+    "hits": 1000,
+    "misses": 500,
+    "hit_rate_pct": 66.66666666666666,
+    "extractions_without_cache": 1500,
+    "extractions_with_cache": 500
+  },
+  "pattern_b_stream": {
+    "pattern": "Pattern B (Realistic Sequential Stream)",
+    "total_requests": 1500,
+    "unique_transactions": 1500,
+    "no_cache_time_s": 1.1445498999964911,
+    "cache_time_s": 1.2652138999837916,
+    "time_saved_s": -0.12066399998730049,
+    "latency_reduction_pct": -10.542484865681296,
+    "no_cache_avg_latency_ms": 0.7630332666643275,
+    "cache_avg_latency_ms": 0.8434759333225278,
+    "hits": 0,
+    "misses": 1500,
+    "hit_rate_pct": 0.0,
+    "extractions_without_cache": 1500,
+    "extractions_with_cache": 1500
+  }
+}

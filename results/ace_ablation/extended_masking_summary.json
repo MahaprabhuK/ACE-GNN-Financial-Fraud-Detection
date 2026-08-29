@@ -1,0 +1,69 @@
+{
+  "sweep": [
+    {
+      "mask_pct": 0,
+      "mask_ratio": 0.0,
+      "gbm_auc": 0.9971045943304009,
+      "gbm_pr": 0.9973118286905474,
+      "full_gcn_auc": 0.960672531769306,
+      "full_gcn_pr": 0.9610834567173324,
+      "ace_gnn_auc": 0.9579354838709677,
+      "ace_gnn_pr": 0.9552423540231141
+    },
+    {
+      "mask_pct": 25,
+      "mask_ratio": 0.25,
+      "gbm_auc": 0.9520234604105573,
+      "gbm_pr": 0.9557723647218903,
+      "full_gcn_auc": 0.9376891495601174,
+      "full_gcn_pr": 0.9260702476783227,
+      "ace_gnn_auc": 0.9325806451612904,
+      "ace_gnn_pr": 0.9274956863828623
+    },
+    {
+      "mask_pct": 50,
+      "mask_ratio": 0.5,
+      "gbm_auc": 0.8545102639296188,
+      "gbm_pr": 0.8523790286333417,
+      "full_gcn_auc": 0.9088621700879765,
+      "full_gcn_pr": 0.8986121994810565,
+      "ace_gnn_auc": 0.8860068426197459,
+      "ace_gnn_pr": 0.8643403685443668
+    },
+    {
+      "mask_pct": 75,
+      "mask_ratio": 0.75,
+      "gbm_auc": 0.735149560117302,
+      "gbm_pr": 0.7096042392348078,
+      "full_gcn_auc": 0.8500684261974585,
+      "full_gcn_pr": 0.8049890471064383,
+      "ace_gnn_auc": 0.7712111436950146,
+      "ace_gnn_pr": 0.7485067641564416
+    },
+    {
+      "mask_pct": 100,
+      "mask_ratio": 1.0,
+      "gbm_auc": 0.5,
+      "gbm_pr": 0.4762569832402235,
+      "full_gcn_auc": 0.42281915933528846,
+      "full_gcn_pr": 0.45039175481844756,
+      "ace_gnn_auc": 0.5022639296187683,
+      "ace_gnn_pr": 0.4976221707093066
+    }
+  ],
+  "degradation_analysis": {
+    "formula": "Degradation = (Clean_AUC - Masked_AUC) / Clean_AUC",
+    "at_75_pct_masking": {
+      "gbm_clean_auc": 0.9971045943304009,
+      "gbm_75_auc": 0.735149560117302,
+      "gbm_degradation_pct": 26.271570274832907,
+      "ace_clean_auc": 0.9579354838709677,
+      "ace_75_auc": 0.7712111436950146,
+      "ace_degradation_pct": 19.492371179467085,
+      "full_gcn_clean_auc": 0.960672531769306,
+      "full_gcn_75_auc": 0.8500684261974585,
+      "full_gcn_degradation_pct": 11.513195382837049
+    },
+    "relative_slower_degradation_pct": 25.804316317780284
+  }
+}
