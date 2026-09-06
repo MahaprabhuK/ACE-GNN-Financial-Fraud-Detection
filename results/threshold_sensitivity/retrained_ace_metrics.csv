@@ -1,0 +1,9 @@
+Metric,"Original ACE (0.30, 0.60)","Recalibrated ACE (0.0851, 0.1613)",Difference
+ROC-AUC,0.9279,0.9371,0.0092
+PR-AUC,0.9154,0.9276,0.0122
+F1 Score,0.8504,0.8483,-0.002
+Precision,0.8308,0.8692,0.0385
+Recall,0.871,0.8284,-0.0425
+Avg Nodes,3.3052,6.3115,3.0063
+Avg Edges,2.2158,4.9372,2.7214
+End-to-End Latency (ms),3.9373,2.0904,-1.8469

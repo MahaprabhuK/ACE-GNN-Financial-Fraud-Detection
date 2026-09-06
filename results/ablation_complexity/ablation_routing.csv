@@ -1,0 +1,5 @@
+variant,variant_key,threshold_1,threshold_2,pct_1hop,pct_2hop,pct_3hop,mean_complexity,median_complexity
+Degree-Only,degree_only,0.0766,0.1533,0.0,45.53,54.47,0.1557,0.1533
+Degree + Density,degree_density,0.0766,0.1533,0.0,45.53,54.47,0.1568,0.1533
+Degree + Time,degree_time,0.0851,0.1611,39.39,34.92,25.7,0.1606,0.1549
+Full ACE (Deg+Dens+Time),full_ace,0.0851,0.1613,39.39,35.75,24.86,0.1618,0.1549

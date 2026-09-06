@@ -1,0 +1,5 @@
+variant,variant_key,roc_auc,pr_auc,f1,precision,recall,accuracy,cm_tn,cm_fp,cm_fn,cm_tp,avg_nodes,avg_edges,context_time_ms,gcn_time_ms,end_to_end_time_ms
+Degree-Only,degree_only,0.9327,0.9272,0.8272,0.8957,0.7683,0.8471,689,61,158,524,8.9057,7.2884,0.9125,5.1388,6.0513
+Degree + Density,degree_density,0.9445,0.9473,0.8654,0.9042,0.8299,0.8771,690,60,116,566,8.9057,7.2884,0.9211,4.8714,5.7925
+Degree + Time,degree_time,0.9053,0.8872,0.8291,0.7997,0.8607,0.831,603,147,95,587,6.3366,4.9686,1.1136,6.8738,7.9874
+Full ACE (Deg+Dens+Time),full_ace,0.9412,0.9375,0.8623,0.8482,0.8768,0.8666,643,107,84,598,6.3115,4.9372,2.8834,5.37,8.2534
