@@ -1,0 +1,44 @@
+[
+  {
+    "model_name": "GraphSAGE + ACE Adaptive",
+    "filename": "sage_ace.pt",
+    "train_time_sec": 344.8416841000144,
+    "params": 21442,
+    "val_auc": 0.9527804445283815
+  },
+  {
+    "model_name": "GAT + Fixed-1-Hop",
+    "filename": "gat_fixed_1hop.pt",
+    "train_time_sec": 586.4228647999989,
+    "params": 10886,
+    "val_auc": 0.9557468038338256
+  },
+  {
+    "model_name": "GAT + Fixed-2-Hop",
+    "filename": "gat_fixed_2hop.pt",
+    "train_time_sec": 646.8832157000143,
+    "params": 10886,
+    "val_auc": 0.9502722417201037
+  },
+  {
+    "model_name": "GAT + Fixed-3-Hop",
+    "filename": "gat_fixed_3hop.pt",
+    "train_time_sec": 638.8137164000073,
+    "params": 10886,
+    "val_auc": 0.9421833896702615
+  },
+  {
+    "model_name": "GAT + ACE Adaptive",
+    "filename": "gat_ace.pt",
+    "train_time_sec": 622.9558015999792,
+    "params": 10886,
+    "val_auc": 0.9449658451909014
+  },
+  {
+    "model_name": "MLP (Node Features Only)",
+    "filename": "mlp_node_only.pt",
+    "train_time_sec": 126.18830449998495,
+    "params": 10754,
+    "val_auc": 0.963234106895022
+  }
+]

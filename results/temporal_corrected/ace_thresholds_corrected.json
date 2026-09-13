@@ -1,0 +1,20 @@
+{
+  "rule": "train_quantile_p40_p70",
+  "threshold_1": 0.86,
+  "threshold_2": 0.93,
+  "exact_p40_value": 0.8599999999999999,
+  "exact_p70_value": 0.9299999999999999,
+  "calibration_scope": "training_period_only",
+  "train_hop_distribution": {
+    "counts": {
+      "1": 8129,
+      "2": 10164,
+      "3": 11601
+    },
+    "pcts": {
+      "1": 27.19,
+      "2": 34.0,
+      "3": 38.81
+    }
+  }
+}

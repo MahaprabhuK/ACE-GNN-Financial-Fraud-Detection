@@ -1,0 +1,163 @@
+{
+  "evaluation_scope": "complete_test_set_corrected",
+  "test_sample_size": 9973,
+  "test_illicit_count": 524,
+  "timing_protocol_notes": "Local methods use Stage A (context) + Stage B (prep) + Stage C (GCN). Full-graph uses Causal Per-Timestamp Snapshot forward passes over G_<=t. Batch-amortized Full Graph latency is NOT directly comparable to single-transaction local extraction.",
+  "metrics": [
+    {
+      "Method": "Full-Graph GCN (Causal Snapshot)",
+      "PR-AUC": 0.1453346943087306,
+      "ROC-AUC": 0.7335917044414411,
+      "Precision": 0.15867158671586715,
+      "Recall": 0.24618320610687022,
+      "F1": 0.19296933433059088,
+      "Accuracy": 0.8918078812794545,
+      "Average Nodes": 203769.0,
+      "Average Edges": 234355.0,
+      "Mean Context Time": 0.0,
+      "Mean Data Time": 0.0,
+      "Mean GCN Time": 0.07674789933084726,
+      "Mean End-to-End Time": 0.07674789933084726,
+      "P95 End-to-End Time": 0.07674789933084726,
+      "Hop distribution": "N/A (Full Graph Causal Snapshot)",
+      "cm_tn": 8765,
+      "cm_fp": 684,
+      "cm_fn": 395,
+      "cm_tp": 129
+    },
+    {
+      "Method": "Top-10 Degree-Truncated 1-Hop GCN",
+      "PR-AUC": 0.2841522887873755,
+      "ROC-AUC": 0.8119236334229802,
+      "Precision": 0.3614457831325301,
+      "Recall": 0.40076335877862596,
+      "F1": 0.38009049773755654,
+      "Accuracy": 0.9313145492830642,
+      "Average Nodes": 3.3348039707209467,
+      "Average Edges": 2.431364684648551,
+      "Mean Context Time": 0.6007024166832126,
+      "Mean Data Time": 2.214423643885165,
+      "Mean GCN Time": 6.603134984429305,
+      "Mean End-to-End Time": 9.418261044997683,
+      "P95 End-to-End Time": 40.5161399859935,
+      "Hop distribution": "1H: 100.0%, 2H: 0.0%, 3H: 0.0%",
+      "cm_tn": 9078,
+      "cm_fp": 371,
+      "cm_fn": 314,
+      "cm_tp": 210
+    },
+    {
+      "Method": "Top-10 Degree-Truncated 2-Hop GCN",
+      "PR-AUC": 0.32123471717885804,
+      "ROC-AUC": 0.8120730898459305,
+      "Precision": 0.2939666238767651,
+      "Recall": 0.43702290076335876,
+      "F1": 0.35149654643131234,
+      "Accuracy": 0.9152712323272837,
+      "Average Nodes": 8.536147598515994,
+      "Average Edges": 8.140880377017949,
+      "Mean Context Time": 1.4033162137076296,
+      "Mean Data Time": 2.5186683344690226,
+      "Mean GCN Time": 10.510976075271445,
+      "Mean End-to-End Time": 14.432960623448096,
+      "P95 End-to-End Time": 54.929599986644455,
+      "Hop distribution": "1H: 0.0%, 2H: 100.0%, 3H: 0.0%",
+      "cm_tn": 8899,
+      "cm_fp": 550,
+      "cm_fn": 295,
+      "cm_tp": 229
+    },
+    {
+      "Method": "Top-10 Degree-Truncated 3-Hop GCN",
+      "PR-AUC": 0.27847179553134593,
+      "ROC-AUC": 0.8002858253104858,
+      "Precision": 0.3639344262295082,
+      "Recall": 0.42366412213740456,
+      "F1": 0.3915343915343915,
+      "Accuracy": 0.9308131956281961,
+      "Average Nodes": 10.075804672616064,
+      "Average Edges": 7.768675423643838,
+      "Mean Context Time": 2.364782502710119,
+      "Mean Data Time": 2.743468374530153,
+      "Mean GCN Time": 9.403338283304485,
+      "Mean End-to-End Time": 14.511589160544757,
+      "P95 End-to-End Time": 54.67539997771381,
+      "Hop distribution": "1H: 0.0%, 2H: 0.0%, 3H: 100.0%",
+      "cm_tn": 9061,
+      "cm_fp": 388,
+      "cm_fn": 302,
+      "cm_tp": 222
+    },
+    {
+      "Method": "Corrected ACE Adaptive GCN",
+      "PR-AUC": 0.2521644327852055,
+      "ROC-AUC": 0.805028441153351,
+      "Precision": 0.2020123839009288,
+      "Recall": 0.49809160305343514,
+      "F1": 0.28744493392070486,
+      "Accuracy": 0.8702496741201243,
+      "Average Nodes": 5.793642835656272,
+      "Average Edges": 5.207259600922491,
+      "Mean Context Time": 1.862695608041515,
+      "Mean Data Time": 2.221401534186364,
+      "Mean GCN Time": 8.627836217851838,
+      "Mean End-to-End Time": 12.711933360079717,
+      "P95 End-to-End Time": 49.38188003143296,
+      "Hop distribution": "1H: 57.5%, 2H: 42.5%, 3H: 0.0%",
+      "cm_tn": 8418,
+      "cm_fp": 1031,
+      "cm_fn": 263,
+      "cm_tp": 261
+    }
+  ],
+  "hop_distributions": {
+    "Top-10 Degree-Truncated 1-Hop GCN": {
+      "counts": {
+        "1": 9973,
+        "2": 0,
+        "3": 0
+      },
+      "percentages": {
+        "1-Hop": 100.0,
+        "2-Hop": 0.0,
+        "3-Hop": 0.0
+      }
+    },
+    "Top-10 Degree-Truncated 2-Hop GCN": {
+      "counts": {
+        "1": 0,
+        "2": 9973,
+        "3": 0
+      },
+      "percentages": {
+        "1-Hop": 0.0,
+        "2-Hop": 100.0,
+        "3-Hop": 0.0
+      }
+    },
+    "Top-10 Degree-Truncated 3-Hop GCN": {
+      "counts": {
+        "1": 0,
+        "2": 0,
+        "3": 9973
+      },
+      "percentages": {
+        "1-Hop": 0.0,
+        "2-Hop": 0.0,
+        "3-Hop": 100.0
+      }
+    },
+    "Corrected ACE Adaptive GCN": {
+      "counts": {
+        "1": 5738,
+        "2": 4235,
+        "3": 0
+      },
+      "percentages": {
+        "1-Hop": 57.5,
+        "2-Hop": 42.5,
+        "3-Hop": 0.0
+      }
+    }
+  }
+}

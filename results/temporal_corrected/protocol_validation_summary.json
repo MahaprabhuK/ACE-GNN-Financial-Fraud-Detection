@@ -1,0 +1,20 @@
+{
+  "status": "LIGHTWEIGHT_VALIDATION_PASSED",
+  "formula": "C(v) = 0.70 * (1 - x_degree) + 0.30 * (1 - x_density)",
+  "weights": {
+    "degree_deficit": 0.7,
+    "density_deficit": 0.3
+  },
+  "thresholds": {
+    "T1": 0.86,
+    "T2": 0.93
+  },
+  "exact_p40_match": true,
+  "exact_p70_match": true,
+  "zero_future_leakage": true,
+  "full_graph_causal_snapshot_verified": true,
+  "output_dirs": {
+    "metrics": "C:\\Users\\Mahaprabhu K\\Studies\\DSP\\ACE-GNN-Financial-Fraud-Detection\\results\\temporal_corrected",
+    "models": "C:\\Users\\Mahaprabhu K\\Studies\\DSP\\ACE-GNN-Financial-Fraud-Detection\\results\\models\\temporal_corrected"
+  }
+}

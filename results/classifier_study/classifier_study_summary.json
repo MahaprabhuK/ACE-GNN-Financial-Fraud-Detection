@@ -1,0 +1,465 @@
+{
+  "study_name": "phase_2_classifier_study",
+  "test_sample_size": 9973,
+  "test_illicit_count": 524,
+  "metrics": [
+    {
+      "Method": "GCN + Fixed-1-Hop",
+      "Family": "GCN",
+      "Trainable Params": 10754,
+      "Training Time (s)": 0.0,
+      "PR-AUC": 0.3336791570842657,
+      "ROC-AUC": 0.8121960884426561,
+      "Precision": 0.20208799403430275,
+      "Recall": 0.517175572519084,
+      "F1": 0.2906166219839142,
+      "Accuracy": 0.8673418229218891,
+      "Average Nodes": 3.3348039707209467,
+      "Average Edges": 2.431364684648551,
+      "Mean Context Time (ms)": 0.08730758034417686,
+      "Mean Data Prep Time (ms)": 0.17944574370261857,
+      "Mean Model Infer Time (ms)": 1.3717432765798478,
+      "Mean E2E Latency (ms)": 1.6384966006266433,
+      "P95 E2E Latency (ms)": 2.4206200032494927,
+      "Hop Distribution": "1H: 100.0%, 2H: 0.0%, 3H: 0.0%",
+      "cm_tn": 8379,
+      "cm_fp": 1070,
+      "cm_fn": 253,
+      "cm_tp": 271
+    },
+    {
+      "Method": "GCN + Fixed-2-Hop",
+      "Family": "GCN",
+      "Trainable Params": 10754,
+      "Training Time (s)": 0.0,
+      "PR-AUC": 0.242619621525087,
+      "ROC-AUC": 0.7862510593228896,
+      "Precision": 0.1875,
+      "Recall": 0.4866412213740458,
+      "F1": 0.27070063694267515,
+      "Accuracy": 0.8622280156422341,
+      "Average Nodes": 8.536147598515994,
+      "Average Edges": 8.140880377017949,
+      "Mean Context Time (ms)": 0.20339019363652663,
+      "Mean Data Prep Time (ms)": 0.20704274539368175,
+      "Mean Model Infer Time (ms)": 1.3530814398753785,
+      "Mean E2E Latency (ms)": 1.763514378905587,
+      "P95 E2E Latency (ms)": 2.716760011389851,
+      "Hop Distribution": "1H: 0.0%, 2H: 100.0%, 3H: 0.0%",
+      "cm_tn": 8344,
+      "cm_fp": 1105,
+      "cm_fn": 269,
+      "cm_tp": 255
+    },
+    {
+      "Method": "GCN + Fixed-3-Hop",
+      "Family": "GCN",
+      "Trainable Params": 10754,
+      "Training Time (s)": 0.0,
+      "PR-AUC": 0.41324955874280883,
+      "ROC-AUC": 0.8184506377749897,
+      "Precision": 0.2997711670480549,
+      "Recall": 0.5,
+      "F1": 0.3748211731044349,
+      "Accuracy": 0.9123633811290485,
+      "Average Nodes": 10.075804672616064,
+      "Average Edges": 7.768675423643838,
+      "Mean Context Time (ms)": 0.5809007117722811,
+      "Mean Data Prep Time (ms)": 0.32888244264305744,
+      "Mean Model Infer Time (ms)": 1.9334016844981508,
+      "Mean E2E Latency (ms)": 2.8431848389134893,
+      "P95 E2E Latency (ms)": 6.965599994873615,
+      "Hop Distribution": "1H: 0.0%, 2H: 0.0%, 3H: 100.0%",
+      "cm_tn": 8837,
+      "cm_fp": 612,
+      "cm_fn": 262,
+      "cm_tp": 262
+    },
+    {
+      "Method": "GCN + ACE Adaptive",
+      "Family": "GCN",
+      "Trainable Params": 10754,
+      "Training Time (s)": 0.0,
+      "PR-AUC": 0.22784587544075927,
+      "ROC-AUC": 0.7923283816131438,
+      "Precision": 0.16267648864333947,
+      "Recall": 0.5057251908396947,
+      "F1": 0.24616813748258246,
+      "Accuracy": 0.8372606036298005,
+      "Average Nodes": 5.793642835656272,
+      "Average Edges": 5.207259600922491,
+      "Mean Context Time (ms)": 0.3510749323211995,
+      "Mean Data Prep Time (ms)": 0.20213911561707681,
+      "Mean Model Infer Time (ms)": 1.3560211369889652,
+      "Mean E2E Latency (ms)": 1.9092351849272415,
+      "P95 E2E Latency (ms)": 2.996460004942491,
+      "Hop Distribution": "1H: 57.5%, 2H: 42.5%, 3H: 0.0%",
+      "cm_tn": 8085,
+      "cm_fp": 1364,
+      "cm_fn": 259,
+      "cm_tp": 265
+    },
+    {
+      "Method": "GraphSAGE + Fixed-1-Hop",
+      "Family": "GraphSAGE",
+      "Trainable Params": 21442,
+      "Training Time (s)": 0.0,
+      "PR-AUC": 0.4465233304509069,
+      "ROC-AUC": 0.8491734251938287,
+      "Precision": 0.3706777316735823,
+      "Recall": 0.5114503816793893,
+      "F1": 0.429831595829992,
+      "Accuracy": 0.9287075102777499,
+      "Average Nodes": 3.3348039707209467,
+      "Average Edges": 2.431364684648551,
+      "Mean Context Time (ms)": 0.08407263591331143,
+      "Mean Data Prep Time (ms)": 0.17408120895984883,
+      "Mean Model Infer Time (ms)": 0.6398504765972147,
+      "Mean E2E Latency (ms)": 0.898004321470375,
+      "P95 E2E Latency (ms)": 1.2307600176427511,
+      "Hop Distribution": "1H: 100.0%, 2H: 0.0%, 3H: 0.0%",
+      "cm_tn": 8994,
+      "cm_fp": 455,
+      "cm_fn": 256,
+      "cm_tp": 268
+    },
+    {
+      "Method": "GraphSAGE + Fixed-2-Hop",
+      "Family": "GraphSAGE",
+      "Trainable Params": 21442,
+      "Training Time (s)": 0.0,
+      "PR-AUC": 0.3984702639413075,
+      "ROC-AUC": 0.8411275194515515,
+      "Precision": 0.24006359300476948,
+      "Recall": 0.5763358778625954,
+      "F1": 0.3389450056116723,
+      "Accuracy": 0.8818810789130653,
+      "Average Nodes": 8.536147598515994,
+      "Average Edges": 8.140880377017949,
+      "Mean Context Time (ms)": 0.21151650475403377,
+      "Mean Data Prep Time (ms)": 0.20726806377634557,
+      "Mean Model Infer Time (ms)": 0.7058307932675124,
+      "Mean E2E Latency (ms)": 1.1246153617978918,
+      "P95 E2E Latency (ms)": 1.743540004827082,
+      "Hop Distribution": "1H: 0.0%, 2H: 100.0%, 3H: 0.0%",
+      "cm_tn": 8493,
+      "cm_fp": 956,
+      "cm_fn": 222,
+      "cm_tp": 302
+    },
+    {
+      "Method": "GraphSAGE + Fixed-3-Hop",
+      "Family": "GraphSAGE",
+      "Trainable Params": 21442,
+      "Training Time (s)": 0.0,
+      "PR-AUC": 0.2502080336712583,
+      "ROC-AUC": 0.8148503537269989,
+      "Precision": 0.21762048192771086,
+      "Recall": 0.5515267175572519,
+      "F1": 0.3120950323974082,
+      "Accuracy": 0.8722550887395969,
+      "Average Nodes": 10.075804672616064,
+      "Average Edges": 7.768675423643838,
+      "Mean Context Time (ms)": 0.558207700633843,
+      "Mean Data Prep Time (ms)": 0.2546236939777707,
+      "Mean Model Infer Time (ms)": 0.8611880074423307,
+      "Mean E2E Latency (ms)": 1.6740194020539443,
+      "P95 E2E Latency (ms)": 3.5740200022701165,
+      "Hop Distribution": "1H: 0.0%, 2H: 0.0%, 3H: 100.0%",
+      "cm_tn": 8410,
+      "cm_fp": 1039,
+      "cm_fn": 235,
+      "cm_tp": 289
+    },
+    {
+      "Method": "GraphSAGE + ACE Adaptive",
+      "Family": "GraphSAGE",
+      "Trainable Params": 21442,
+      "Training Time (s)": 344.84,
+      "PR-AUC": 0.36558023366076103,
+      "ROC-AUC": 0.8323979515583458,
+      "Precision": 0.22647058823529412,
+      "Recall": 0.5877862595419847,
+      "F1": 0.32696390658174096,
+      "Accuracy": 0.8728567131254387,
+      "Average Nodes": 5.793642835656272,
+      "Average Edges": 5.207259600922491,
+      "Mean Context Time (ms)": 0.35420593591328964,
+      "Mean Data Prep Time (ms)": 0.2041487616050182,
+      "Mean Model Infer Time (ms)": 0.7139092249156626,
+      "Mean E2E Latency (ms)": 1.2722639224339702,
+      "P95 E2E Latency (ms)": 1.9891199946869162,
+      "Hop Distribution": "1H: 57.5%, 2H: 42.5%, 3H: 0.0%",
+      "cm_tn": 8397,
+      "cm_fp": 1052,
+      "cm_fn": 216,
+      "cm_tp": 308
+    },
+    {
+      "Method": "GAT + Fixed-1-Hop",
+      "Family": "GAT",
+      "Trainable Params": 10886,
+      "Training Time (s)": 586.42,
+      "PR-AUC": 0.28592008305099914,
+      "ROC-AUC": 0.8226925746009716,
+      "Precision": 0.1758601856908793,
+      "Recall": 0.6145038167938931,
+      "F1": 0.2734607218683652,
+      "Accuracy": 0.8284367793041211,
+      "Average Nodes": 3.3348039707209467,
+      "Average Edges": 2.431364684648551,
+      "Mean Context Time (ms)": 0.08837751919579422,
+      "Mean Data Prep Time (ms)": 0.18022293197090541,
+      "Mean Model Infer Time (ms)": 1.6328227113449387,
+      "Mean E2E Latency (ms)": 1.9014231625116382,
+      "P95 E2E Latency (ms)": 2.258000004803762,
+      "Hop Distribution": "1H: 100.0%, 2H: 0.0%, 3H: 0.0%",
+      "cm_tn": 7940,
+      "cm_fp": 1509,
+      "cm_fn": 202,
+      "cm_tp": 322
+    },
+    {
+      "Method": "GAT + Fixed-2-Hop",
+      "Family": "GAT",
+      "Trainable Params": 10886,
+      "Training Time (s)": 646.88,
+      "PR-AUC": 0.3521118269008778,
+      "ROC-AUC": 0.8248701950769862,
+      "Precision": 0.21571428571428572,
+      "Recall": 0.5763358778625954,
+      "F1": 0.31392931392931395,
+      "Accuracy": 0.86764263511481,
+      "Average Nodes": 8.536147598515994,
+      "Average Edges": 8.140880377017949,
+      "Mean Context Time (ms)": 0.20762553896151156,
+      "Mean Data Prep Time (ms)": 0.20427959509519156,
+      "Mean Model Infer Time (ms)": 1.6871505765527832,
+      "Mean E2E Latency (ms)": 2.0990557106094863,
+      "P95 E2E Latency (ms)": 2.717799984384328,
+      "Hop Distribution": "1H: 0.0%, 2H: 100.0%, 3H: 0.0%",
+      "cm_tn": 8351,
+      "cm_fp": 1098,
+      "cm_fn": 222,
+      "cm_tp": 302
+    },
+    {
+      "Method": "GAT + Fixed-3-Hop",
+      "Family": "GAT",
+      "Trainable Params": 10886,
+      "Training Time (s)": 638.81,
+      "PR-AUC": 0.3382337773668169,
+      "ROC-AUC": 0.8272092890802291,
+      "Precision": 0.2573203194321207,
+      "Recall": 0.5534351145038168,
+      "F1": 0.3513022410660206,
+      "Accuracy": 0.8926100471272436,
+      "Average Nodes": 10.075804672616064,
+      "Average Edges": 7.768675423643838,
+      "Mean Context Time (ms)": 0.5120351150103629,
+      "Mean Data Prep Time (ms)": 0.23348486921901293,
+      "Mean Model Infer Time (ms)": 1.7886663792745876,
+      "Mean E2E Latency (ms)": 2.5341863635039634,
+      "P95 E2E Latency (ms)": 4.196060012327507,
+      "Hop Distribution": "1H: 0.0%, 2H: 0.0%, 3H: 100.0%",
+      "cm_tn": 8612,
+      "cm_fp": 837,
+      "cm_fn": 234,
+      "cm_tp": 290
+    },
+    {
+      "Method": "GAT + ACE Adaptive",
+      "Family": "GAT",
+      "Trainable Params": 10886,
+      "Training Time (s)": 622.96,
+      "PR-AUC": 0.3329828611719046,
+      "ROC-AUC": 0.8501889209973348,
+      "Precision": 0.28700906344410876,
+      "Recall": 0.5438931297709924,
+      "F1": 0.37574159525379036,
+      "Accuracy": 0.9050436177679735,
+      "Average Nodes": 5.793642835656272,
+      "Average Edges": 5.207259600922491,
+      "Mean Context Time (ms)": 0.3437040610313197,
+      "Mean Data Prep Time (ms)": 0.20369361262243874,
+      "Mean Model Infer Time (ms)": 1.7210292990839955,
+      "Mean E2E Latency (ms)": 2.268426972737754,
+      "P95 E2E Latency (ms)": 3.531299985479563,
+      "Hop Distribution": "1H: 57.5%, 2H: 42.5%, 3H: 0.0%",
+      "cm_tn": 8741,
+      "cm_fp": 708,
+      "cm_fn": 239,
+      "cm_tp": 285
+    },
+    {
+      "Method": "MLP (Node Features Only)",
+      "Family": "MLP",
+      "Trainable Params": 10754,
+      "Training Time (s)": 126.19,
+      "PR-AUC": 0.3651714545655117,
+      "ROC-AUC": 0.8147418968362904,
+      "Precision": 0.3248898678414097,
+      "Recall": 0.5629770992366412,
+      "F1": 0.41201117318435754,
+      "Accuracy": 0.9155720445202046,
+      "Average Nodes": 1.0,
+      "Average Edges": 0.0,
+      "Mean Context Time (ms)": 0.0,
+      "Mean Data Prep Time (ms)": 0.0,
+      "Mean Model Infer Time (ms)": 0.0013737290696835167,
+      "Mean E2E Latency (ms)": 0.0013737290696835167,
+      "P95 E2E Latency (ms)": 0.0013737290696835167,
+      "Hop Distribution": "N/A (MLP Node-Only)",
+      "cm_tn": 8836,
+      "cm_fp": 613,
+      "cm_fn": 229,
+      "cm_tp": 295
+    }
+  ],
+  "hop_distributions": {
+    "GCN + Fixed-1-Hop": {
+      "counts": {
+        "1": 9973,
+        "2": 0,
+        "3": 0
+      },
+      "percentages": {
+        "1-Hop": 100.0,
+        "2-Hop": 0.0,
+        "3-Hop": 0.0
+      }
+    },
+    "GCN + Fixed-2-Hop": {
+      "counts": {
+        "1": 0,
+        "2": 9973,
+        "3": 0
+      },
+      "percentages": {
+        "1-Hop": 0.0,
+        "2-Hop": 100.0,
+        "3-Hop": 0.0
+      }
+    },
+    "GCN + Fixed-3-Hop": {
+      "counts": {
+        "1": 0,
+        "2": 0,
+        "3": 9973
+      },
+      "percentages": {
+        "1-Hop": 0.0,
+        "2-Hop": 0.0,
+        "3-Hop": 100.0
+      }
+    },
+    "GCN + ACE Adaptive": {
+      "counts": {
+        "1": 5738,
+        "2": 4235,
+        "3": 0
+      },
+      "percentages": {
+        "1-Hop": 57.5,
+        "2-Hop": 42.5,
+        "3-Hop": 0.0
+      }
+    },
+    "GraphSAGE + Fixed-1-Hop": {
+      "counts": {
+        "1": 9973,
+        "2": 0,
+        "3": 0
+      },
+      "percentages": {
+        "1-Hop": 100.0,
+        "2-Hop": 0.0,
+        "3-Hop": 0.0
+      }
+    },
+    "GraphSAGE + Fixed-2-Hop": {
+      "counts": {
+        "1": 0,
+        "2": 9973,
+        "3": 0
+      },
+      "percentages": {
+        "1-Hop": 0.0,
+        "2-Hop": 100.0,
+        "3-Hop": 0.0
+      }
+    },
+    "GraphSAGE + Fixed-3-Hop": {
+      "counts": {
+        "1": 0,
+        "2": 0,
+        "3": 9973
+      },
+      "percentages": {
+        "1-Hop": 0.0,
+        "2-Hop": 0.0,
+        "3-Hop": 100.0
+      }
+    },
+    "GraphSAGE + ACE Adaptive": {
+      "counts": {
+        "1": 5738,
+        "2": 4235,
+        "3": 0
+      },
+      "percentages": {
+        "1-Hop": 57.5,
+        "2-Hop": 42.5,
+        "3-Hop": 0.0
+      }
+    },
+    "GAT + Fixed-1-Hop": {
+      "counts": {
+        "1": 9973,
+        "2": 0,
+        "3": 0
+      },
+      "percentages": {
+        "1-Hop": 100.0,
+        "2-Hop": 0.0,
+        "3-Hop": 0.0
+      }
+    },
+    "GAT + Fixed-2-Hop": {
+      "counts": {
+        "1": 0,
+        "2": 9973,
+        "3": 0
+      },
+      "percentages": {
+        "1-Hop": 0.0,
+        "2-Hop": 100.0,
+        "3-Hop": 0.0
+      }
+    },
+    "GAT + Fixed-3-Hop": {
+      "counts": {
+        "1": 0,
+        "2": 0,
+        "3": 9973
+      },
+      "percentages": {
+        "1-Hop": 0.0,
+        "2-Hop": 0.0,
+        "3-Hop": 100.0
+      }
+    },
+    "GAT + ACE Adaptive": {
+      "counts": {
+        "1": 5738,
+        "2": 4235,
+        "3": 0
+      },
+      "percentages": {
+        "1-Hop": 57.5,
+        "2-Hop": 42.5,
+        "3-Hop": 0.0
+      }
+    }
+  }
+}
