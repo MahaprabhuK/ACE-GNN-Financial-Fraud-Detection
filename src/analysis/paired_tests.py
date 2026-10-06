@@ -8,6 +8,7 @@ MASTER_CSV = ROOT / "results" / "final" / "per_seed_master.csv"
 OUT_CSV = ROOT / "results" / "final" / "paired_tests.csv"
 OUT_MD = ROOT / "results" / "final" / "paired_tests.md"
 OUT_TEX = ROOT / "results" / "final" / "paired_tests_latex.tex"
+OUT_TEX_ALT = ROOT / "results" / "final" / "paired_tests.tex"
 
 LEARNED_CSV = ROOT / "results" / "final" / "learned_router.csv"
 
@@ -26,10 +27,12 @@ comparison_pairs = [
     # ACE vs Baselines
     ("ACE", "Fixed-3", "ACE vs Fixed-3", "Primary"),
     ("ACE", "Random-matched", "ACE vs Random-matched", "Primary"),
+    ("ACE", "Fixed-2", "ACE vs Fixed-2", "Supplementary"),
     ("ACE", "Fixed-1", "ACE vs Fixed-1", "Supplementary"),
     # MLP Comparisons per Architecture
     ("ACE", "MLP", "ACE vs MLP", "MLP Comparison"),
     ("Fixed-3", "MLP", "Fixed-3 vs MLP", "MLP Comparison"),
+    ("Fixed-2", "MLP", "Fixed-2 vs MLP", "MLP Comparison"),
     ("Random-matched", "MLP", "Random-matched vs MLP", "MLP Comparison"),
     # Learned Router Comparisons (GraphSAGE)
     ("ACE", "Learned Router (Variant A)", "ACE vs Learned-VarA", "Learned Router"),
@@ -132,7 +135,7 @@ for arch in architectures:
 df_eff = pd.DataFrame(eff_rows)
 
 # Generate Markdown
-md_content = """# Exploratory Paired Significance Tests (N=5 Seeds)
+md_content = r"""# Exploratory Paired Significance Tests (N=5 Seeds)
 
 > **NOTE:** All statistical tests reported below are **exploratory** paired t-tests across $N=5$ fixed random seeds (42, 123, 456, 789, 2024), **uncorrected for multiple comparisons**. With $N=5$, sample size is small and statistical power is limited.
 
@@ -183,6 +186,8 @@ tex_content += r"""\hline
 """
 
 with open(OUT_TEX, "w", encoding="utf-8") as f:
+    f.write(tex_content)
+with open(OUT_TEX_ALT, "w", encoding="utf-8") as f:
     f.write(tex_content)
 
 print("Updated paired significance tests successfully.")

@@ -52,7 +52,7 @@ plt.rcParams.update({
 architectures = ["GCN", "GraphSAGE", "GAT"]
 markers = {
     "Fixed-1": ("o", "#1f77b4", "Fixed-1"),
-    "Fixed-2": ("s", "#aec7e8", "Fixed-2 (1 seed)"),
+    "Fixed-2": ("s", "#aec7e8", "Fixed-2"),
     "Fixed-3": ("^", "#d62728", "Fixed-3"),
     "ACE": ("D", "#2ca02c", "ACE Adaptive"),
     "Random-matched": ("X", "#ff7f0e", "Random-matched"),
