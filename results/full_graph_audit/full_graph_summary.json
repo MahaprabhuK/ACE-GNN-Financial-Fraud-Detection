@@ -1,0 +1,55 @@
+{
+  "Config": "Full-Graph GCN (Audited Temporal Causal)",
+  "Seeds": [
+    42,
+    123,
+    456,
+    789,
+    2024
+  ],
+  "PR-AUC": {
+    "mean": 0.2936,
+    "std": 0.0137,
+    "str": "0.2936 \u00b1 0.0137"
+  },
+  "ROC-AUC": {
+    "mean": 0.7861,
+    "std": 0.0063,
+    "str": "0.7861 \u00b1 0.0063"
+  },
+  "Precision": {
+    "mean": 0.2377,
+    "std": 0.0314,
+    "str": "0.2377 \u00b1 0.0314"
+  },
+  "Recall": {
+    "mean": 0.4473,
+    "std": 0.0152,
+    "str": "0.4473 \u00b1 0.0152"
+  },
+  "F1": {
+    "mean": 0.3086,
+    "std": 0.0216,
+    "str": "0.3086 \u00b1 0.0216"
+  },
+  "Accuracy": {
+    "mean": 0.8937,
+    "std": 0.0129,
+    "str": "0.8937 \u00b1 0.0129"
+  },
+  "Train Time (s)": {
+    "mean": 9.238,
+    "std": 8.912,
+    "str": "9.2380 \u00b1 8.9120"
+  },
+  "Total Test Infer Time (s)": {
+    "mean": 0.0149,
+    "std": 0.0019,
+    "str": "0.0149 \u00b1 0.0019"
+  },
+  "Mean Per-Tx Infer Latency (ms)": {
+    "mean": 0.0015,
+    "std": 0.0002,
+    "str": "0.0015 \u00b1 0.0002"
+  }
+}

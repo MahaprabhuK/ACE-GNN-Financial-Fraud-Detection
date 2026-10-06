@@ -1,0 +1,11 @@
+architecture,method,seed,pr_auc,roc_auc,f1,precision,recall,avg_nodes,avg_edges,mean_latency_ms,p95_latency_ms,checkpoint_path,hop_distribution
+GraphSAGE,Learned Router (Variant A),42,0.365175,0.836273,0.34772,0.255129,0.545802,3.3348,2.4314,3.3539,7.1282,results/models/phase3a/sage_fixed_1hop_seed42.pt,"{1: 9973, 2: 0, 3: 0}"
+GraphSAGE,Learned Router (Variant A),123,0.395848,0.860433,0.415214,0.355014,0.5,3.3348,2.4314,2.1987,5.3527,results/models/phase3a/sage_fixed_1hop_seed123.pt,"{1: 9973, 2: 0, 3: 0}"
+GraphSAGE,Learned Router (Variant A),456,0.455858,0.863356,0.453243,0.405732,0.513359,3.3348,2.4314,3.0517,6.3392,results/models/phase3a/sage_fixed_1hop_seed456.pt,"{1: 9973, 2: 0, 3: 0}"
+GraphSAGE,Learned Router (Variant A),789,0.280774,0.846373,0.372424,0.296716,0.5,3.3348,2.4314,3.0481,6.3044,results/models/phase3a/sage_fixed_1hop_seed789.pt,"{1: 9973, 2: 0, 3: 0}"
+GraphSAGE,Learned Router (Variant A),2024,0.402251,0.837528,0.28868,0.194797,0.557252,3.3348,2.4314,2.8778,5.7332,results/models/phase3a/sage_fixed_1hop_seed2024.pt,"{1: 9973, 2: 0, 3: 0}"
+GraphSAGE,Learned Router (Variant B),42,0.249412,0.829867,0.32984,0.231963,0.570611,7.6094,6.7321,3.5545,7.7583,results/models/phase3a/sage_fixed_1hop_seed42.pt,"{1: 3666, 2: 673, 3: 5634}"
+GraphSAGE,Learned Router (Variant B),123,0.376111,0.839639,0.414057,0.345223,0.517176,7.6094,6.7321,2.9928,5.0991,results/models/phase3a/sage_fixed_1hop_seed123.pt,"{1: 3666, 2: 673, 3: 5634}"
+GraphSAGE,Learned Router (Variant B),456,0.387129,0.849787,0.409401,0.339623,0.515267,7.6094,6.7321,3.624,7.7235,results/models/phase3a/sage_fixed_1hop_seed456.pt,"{1: 3666, 2: 673, 3: 5634}"
+GraphSAGE,Learned Router (Variant B),789,0.421169,0.858799,0.401375,0.313641,0.557252,7.6094,6.7321,3.9202,8.4952,results/models/phase3a/sage_fixed_1hop_seed789.pt,"{1: 3666, 2: 673, 3: 5634}"
+GraphSAGE,Learned Router (Variant B),2024,0.44791,0.836137,0.322856,0.223947,0.578244,7.6094,6.7321,3.4366,7.2408,results/models/phase3a/sage_fixed_1hop_seed2024.pt,"{1: 3666, 2: 673, 3: 5634}"

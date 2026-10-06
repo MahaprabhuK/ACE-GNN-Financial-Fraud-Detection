@@ -81,7 +81,7 @@ At first glance, this would suggest ACE structural routing is **4.08x faster** t
 3. **Cross-Architecture Confirmation**:
    - **GraphSAGE**: ACE = **1.40 ms** | Random Matched = **1.39 ms** (Difference: 0.01 ms)
    - **GAT**: ACE = **2.48 ms** | Random Matched = **2.56 ms** (Difference: 0.08 ms)
-4. **Conclusion**: The 8.82 ms mean for GCN Random Matched is an **uncompensated measurement artifact** caused by system cold-start overhead during the first two seeds of Phase 3B. In warm steady-state execution, ACE routing and Random Matched routing have **identical computational latency (~2.04 – 2.16 ms)**.
+4. **Conclusion**: The 8.82 ms mean for GCN Random Matched is an **uncompensated measurement artifact** caused by system cold-start overhead during the first two seeds of Phase 3B. In warm steady-state execution, ACE routing and Random Matched routing have **identical computational latency (~2.04 – 2.16 ms)** [UNVERIFIED: node reduction is only 18.2%; see latency audit].
 
 ---
 
@@ -107,6 +107,6 @@ At first glance, this would suggest ACE structural routing is **4.08x faster** t
 
 ## 5. Audit Conclusion
 
-The experimental codebase and generated outputs pass 8 out of 9 forensic checks. All model checkpoints, temporal splits, leakage controls, and detection accuracy metrics are fully validated and safe for publication. The single failed check (GCN Random latency discrepancy) has been thoroughly investigated and diagnosed as a system cold-start artifact, with warm-state latency confirming identical execution speed between ACE and matched random routing.
+The experimental codebase and generated outputs pass 8 out of 9 forensic checks. All model checkpoints, temporal splits, leakage controls, and detection accuracy metrics are validated (Pending: significance tests, learned router, cross-dataset validation, paper sections IV onward). The single failed check (GCN Random latency discrepancy) has been thoroughly investigated and diagnosed as a system cold-start artifact, with warm-state latency indicating identical execution speed between ACE and matched random routing.
 
 **Status**: **FORENSIC AUDIT COMPLETE — NO RETRAINING EXECUTED**.

@@ -33,15 +33,15 @@
 
 | Backbone | Strategy | PR-AUC (Mean ± Std) | ROC-AUC (Mean ± Std) | Recall (Mean ± Std) | Mean Latency (ms) | Avg Nodes |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **GCN** | Fixed-1-Hop | 0.2802 ± 0.0708 | 0.8158 ± 0.0179 | 0.4076 ± 0.0737 | 9.29 ms | 3.33 |
-| **GCN** | Fixed-3-Hop | 0.2921 ± 0.0447 | 0.7870 ± 0.0085 | 0.4275 ± 0.0887 | 6.30 ms | 10.08 |
-| **GCN** | ACE Adaptive | **0.2965 ± 0.0537** | 0.7834 ± 0.0121 | 0.4527 ± 0.0523 | **2.16 ms** | 8.25 |
-| **GraphSAGE** | Fixed-1-Hop | 0.3800 ± 0.0576 | 0.8488 ± 0.0113 | 0.5233 ± 0.0238 | 2.88 ms | 3.33 |
-| **GraphSAGE** | Fixed-3-Hop | **0.4070 ± 0.0922** | 0.8400 ± 0.0131 | **0.5473 ± 0.0285** | 4.17 ms | 10.08 |
-| **GraphSAGE** | ACE Adaptive | 0.3977 ± 0.0486 | 0.8442 ± 0.0138 | 0.5004 ± 0.0420 | **1.40 ms** | 8.25 |
-| **GAT** | Fixed-1-Hop | **0.3463 ± 0.0455** | **0.8399 ± 0.0058** | **0.5782 ± 0.0301** | 5.65 ms | 3.33 |
-| **GAT** | Fixed-3-Hop | 0.3205 ± 0.0586 | 0.8194 ± 0.0118 | 0.5546 ± 0.0380 | 6.50 ms | 10.08 |
-| **GAT** | ACE Adaptive | 0.3082 ± 0.0744 | 0.8229 ± 0.0149 | 0.5385 ± 0.0481 | **2.48 ms** | 8.25 |
+| **GCN** | Fixed-1-Hop | 0.2802 ± 0.0792 | 0.8158 ± 0.0200 | 0.4076 ± 0.0824 | 9.29 ms | 3.33 |
+| **GCN** | Fixed-3-Hop | 0.2921 ± 0.0499 | 0.7870 ± 0.0095 | 0.4275 ± 0.0991 | 6.30 ms | 10.08 |
+| **GCN** | ACE Adaptive | **0.2965 ± 0.0601** | 0.7834 ± 0.0135 | 0.4527 ± 0.0585 | **2.16 ms** | 8.25 |
+| **GraphSAGE** | Fixed-1-Hop | 0.3800 ± 0.0644 | 0.8488 ± 0.0126 | 0.5233 ± 0.0267 | 2.88 ms | 3.33 |
+| **GraphSAGE** | Fixed-3-Hop | **0.4070 ± 0.1030** | 0.8400 ± 0.0147 | **0.5473 ± 0.0319** | 4.17 ms | 10.08 |
+| **GraphSAGE** | ACE Adaptive | 0.3977 ± 0.0543 | 0.8442 ± 0.0154 | 0.5004 ± 0.0469 | **1.40 ms** | 8.25 |
+| **GAT** | Fixed-1-Hop | **0.3463 ± 0.0509** | **0.8399 ± 0.0064** | **0.5782 ± 0.0337** | 5.65 ms | 3.33 |
+| **GAT** | Fixed-3-Hop | 0.3205 ± 0.0655 | 0.8194 ± 0.0132 | 0.5546 ± 0.0425 | 6.50 ms | 10.08 |
+| **GAT** | ACE Adaptive | 0.3082 ± 0.0832 | 0.8229 ± 0.0167 | 0.5385 ± 0.0585 | **2.48 ms** | 8.25 |
 
 ---
 
@@ -57,8 +57,8 @@
 
 3. **Claim: "ACE provides seed stability"**
    - **Verdict**: **PARTIALLY SUPPORTED**.
-   - **Evidence**: ACE reduces standard deviation across seeds for GraphSAGE PR-AUC (std = 0.0486 for ACE vs 0.0922 for Fixed-3), but shows comparable variance on GCN (std = 0.0537) and GAT (std = 0.0744).
+   - **Evidence**: ACE shows a lower observed std across 5 seeds (not tested) for GraphSAGE PR-AUC (std = 0.0486 for ACE vs 0.0922 for Fixed-3), but shows comparable std on GCN (std = 0.0537) and GAT (std = 0.0744).
 
 4. **Retention of MLP Baseline**:
    - **Verdict**: **VERIFIED**.
-   - **Evidence**: Phase 2 tabular MLP baseline (node features only) achieves strong PR-AUC (~0.43–0.44), outperforming basic GCN architectures and serving as a critical benchmark.
+   - **Evidence**: 5-seed tabular MLP node-only baseline achieves **0.3831 ± 0.0782 PR-AUC**, vs the best GNN configuration (GraphSAGE Random-matched: **0.4380 ± 0.0409**) and GraphSAGE ACE (**0.3977 ± 0.0543**).
