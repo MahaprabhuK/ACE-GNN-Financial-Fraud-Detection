@@ -1,0 +1,11 @@
+{
+  "method": "GraphSAINT-Node",
+  "backbone": "GraphSAGE",
+  "seed": 42,
+  "dataset": "Elliptic",
+  "num_sampled_nodes": 2000,
+  "pr_auc": 0.052057722685559055,
+  "f1": 0.08619854721549637,
+  "roc_auc": 0.4902289833974111,
+  "note": "Training-time sampler; inference on full graph"
+}

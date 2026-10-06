@@ -1,0 +1,38 @@
+[
+  {
+    "pr_auc": 0.10423655045424617,
+    "f1": 0.14953271028037382,
+    "roc_auc": 0.5098766338669407,
+    "method": "GraphSAGE+Fixed-1",
+    "seed": 42,
+    "avg_nodes": 3.33,
+    "dataset": "YelpChi"
+  },
+  {
+    "pr_auc": 0.1000397565096656,
+    "f1": 0.14937759336099585,
+    "roc_auc": 0.498886767513585,
+    "method": "GraphSAGE+Fixed-3",
+    "seed": 42,
+    "avg_nodes": 10.08,
+    "dataset": "YelpChi"
+  },
+  {
+    "pr_auc": 0.10583685775738153,
+    "f1": 0.006944444444444444,
+    "roc_auc": 0.5140196798355118,
+    "method": "GraphSAGE+ACE",
+    "seed": 42,
+    "avg_nodes": 8.25,
+    "dataset": "YelpChi"
+  },
+  {
+    "pr_auc": 0.09751706604349797,
+    "f1": 0.12060301507537688,
+    "roc_auc": 0.4932985754148921,
+    "method": "MLP",
+    "seed": 42,
+    "avg_nodes": 1.0,
+    "dataset": "YelpChi"
+  }
+]

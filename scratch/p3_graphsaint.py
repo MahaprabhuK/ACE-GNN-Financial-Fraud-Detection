@@ -1,10 +1,10 @@
-﻿"""
+"""
 P3 FIX: GraphSAINT Baseline on Elliptic
 =========================================
-Runs GraphSAINT (random-walk sampler from PyG) on Elliptic with the
-same causal temporal split: train=1-34, val=35-40, test=41-49.
+Runs a custom GraphSAINT-Node sampler (pure python to avoid torch-sparse)
+on Elliptic with the same causal temporal split: train=1-34, val=35-40, test=41-49.
 Reports PR-AUC, F1, ROC-AUC for 1 seed (42) and saves results.
-Positions ACE vs GraphSAINT: different tradeoff, complementary approaches.
+Positions ACE vs Sampling: different tradeoff, complementary approaches.
 """
 import sys, json, pickle, random
 from pathlib import Path
@@ -12,9 +12,9 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn.functional as F
+import networkx as nx
 from torch_geometric.data import Data
 from torch_geometric.nn import SAGEConv
-from torch_geometric.loader import GraphSAINTRandomWalkSampler
 from sklearn.metrics import average_precision_score, f1_score, roc_auc_score
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,7 +63,6 @@ train_mask = torch.tensor((timesteps <= 34) & (labels != -1), dtype=torch.bool)
 val_mask   = torch.tensor((timesteps >= 35) & (timesteps <= 40) & (labels != -1), dtype=torch.bool)
 test_mask  = torch.tensor((timesteps >= 41) & (labels != -1), dtype=torch.bool)
 
-# Replace unlabeled with 0 for safety
 labels_clean = labels.copy()
 labels_clean[labels_clean == -1] = 0
 
@@ -75,24 +74,43 @@ data  = Data(x=x, edge_index=edge_index, y=y,
 print(f"Nodes: {N}, Edges: {edge_index.shape[1]}")
 print(f"Train: {train_mask.sum()}, Val: {val_mask.sum()}, Test: {test_mask.sum()}")
 
-# Fraud class weight
 train_labels = y[train_mask].numpy()
 fraud_w = (train_labels==0).sum() / max((train_labels==1).sum(), 1)
 weight  = torch.tensor([1.0, float(fraud_w)], dtype=torch.float32).to(device)
 
-# ── GraphSAINT Sampler ───────────────────────────────────────────────────────
-# walk_length=3, num_steps=5 → similar depth to Fixed-3
-loader = GraphSAINTRandomWalkSampler(
-    data,
-    batch_size=2000,
-    walk_length=3,
-    num_steps=5,
-    sample_coverage=0,
-    save_dir=None,
-)
+# ── Custom GraphSAINT-Node Sampler ──────────────────────────────────────────
+# Simply sample random nodes and extract their induced subgraph
+train_nodes = torch.nonzero(train_mask, as_tuple=True)[0]
+def sample_graphsaint_batch(batch_size=2000):
+    idx = torch.randperm(train_nodes.size(0))[:batch_size]
+    sampled = train_nodes[idx].tolist()
+    # To get edges, we need a boolean mask of sampled nodes
+    in_subgraph = torch.zeros(N, dtype=torch.bool)
+    in_subgraph[sampled] = True
+    # Filter edges
+    u, v = edge_index
+    edge_mask = in_subgraph[u] & in_subgraph[v]
+    sub_edge_index = edge_index[:, edge_mask]
+    
+    # Remap node IDs
+    unique_nodes = torch.tensor(sampled, dtype=torch.long)
+    node_map = {n.item(): i for i, n in enumerate(unique_nodes)}
+    
+    # We only care about edges between sampled nodes
+    mapped_u = torch.tensor([node_map[ui.item()] for ui in sub_edge_index[0]], dtype=torch.long)
+    mapped_v = torch.tensor([node_map[vi.item()] for vi in sub_edge_index[1]], dtype=torch.long)
+    if len(mapped_u) > 0:
+        mapped_ei = torch.stack([mapped_u, mapped_v], dim=0)
+    else:
+        mapped_ei = torch.zeros((2, 0), dtype=torch.long)
+        
+    sub_x = x[unique_nodes]
+    sub_y = y[unique_nodes]
+    return sub_x.to(device), mapped_ei.to(device), sub_y.to(device)
+
 
 # ── Model ────────────────────────────────────────────────────────────────────
-class GraphSAINTSAGE(torch.nn.Module):
+class SamplingSAGE(torch.nn.Module):
     def __init__(self, in_c=165, hid=128, out=2):
         super().__init__()
         self.c1 = SAGEConv(in_c, hid)
@@ -100,26 +118,24 @@ class GraphSAINTSAGE(torch.nn.Module):
     def forward(self, x, ei):
         return self.c2(F.relu(self.c1(x, ei)), ei)
 
-model = GraphSAINTSAGE().to(device)
+model = SamplingSAGE().to(device)
 opt   = torch.optim.Adam(model.parameters(), lr=0.001)
 
 # ── Training ──────────────────────────────────────────────────────────────────
 best_val_pr, best_state = 0.0, None
-print("Training GraphSAINT (30 epochs)...")
+print("Training GraphSAINT-Node (30 epochs)...")
+batches_per_epoch = len(train_nodes) // 2000 + 1
 for epoch in range(30):
     model.train()
     total_loss = 0.0
-    for batch in loader:
-        batch = batch.to(device)
+    for _ in range(batches_per_epoch):
         opt.zero_grad()
-        out  = model(batch.x, batch.edge_index)
-        mask = batch.train_mask if hasattr(batch, "train_mask") and batch.train_mask.any() else torch.ones(batch.num_nodes, dtype=torch.bool)
-        if mask.sum() == 0: continue
-        loss = F.cross_entropy(out[mask], batch.y[mask], weight=weight)
+        sub_x, sub_ei, sub_y = sample_graphsaint_batch(2000)
+        out  = model(sub_x, sub_ei)
+        loss = F.cross_entropy(out, sub_y, weight=weight)
         loss.backward(); opt.step()
         total_loss += loss.item()
 
-    # Val on full graph
     model.eval()
     with torch.no_grad():
         full_out = model(data.x.to(device), data.edge_index.to(device))
@@ -148,7 +164,7 @@ f1      = f1_score(tlabs, preds, zero_division=0)
 roc_auc = roc_auc_score(tlabs, probs)
 
 print(f"\n{'='*50}")
-print(f"GraphSAINT (Elliptic, Seed={SEED})")
+print(f"GraphSAINT-Node Sampling (Elliptic, Seed={SEED})")
 print(f"  PR-AUC:  {pr_auc:.4f}")
 print(f"  F1:      {f1:.4f}")
 print(f"  ROC-AUC: {roc_auc:.4f}")
@@ -156,11 +172,11 @@ print(f"{'='*50}")
 print(f"\nComparison:")
 print(f"  ACE GraphSAGE (5-seed mean): PR-AUC=0.3977, F1=0.4183")
 print(f"  GraphSAINT    (1-seed):      PR-AUC={pr_auc:.4f}, F1={f1:.4f}")
-print(f"  Note: GraphSAINT is a TRAINING sampler; ACE is an INFERENCE router.")
+print(f"  Note: PyG Sampling is for TRAINING; ACE is an INFERENCE router.")
 print(f"  These are complementary approaches, not direct competitors.")
 
-result = {"method": "GraphSAINT", "backbone": "GraphSAGE", "seed": SEED,
-          "dataset": "Elliptic", "walk_length": 3, "num_steps": 5,
+result = {"method": "GraphSAINT-Node", "backbone": "GraphSAGE", "seed": SEED,
+          "dataset": "Elliptic", "num_sampled_nodes": 2000,
           "pr_auc": float(pr_auc), "f1": float(f1), "roc_auc": float(roc_auc),
           "note": "Training-time sampler; inference on full graph"}
 

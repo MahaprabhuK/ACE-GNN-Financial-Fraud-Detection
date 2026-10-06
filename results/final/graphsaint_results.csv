@@ -1,0 +1,2 @@
+method,backbone,seed,dataset,num_sampled_nodes,pr_auc,f1,roc_auc,note
+GraphSAINT-Node,GraphSAGE,42,Elliptic,2000,0.052057722685559055,0.08619854721549637,0.4902289833974111,Training-time sampler; inference on full graph
