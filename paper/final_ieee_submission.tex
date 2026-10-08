@@ -38,7 +38,7 @@ mahaprabhu@example.edu, priyanka@example.edu, karthikeyan@example.edu}
 \maketitle
 
 \begin{abstract}
-Real-time financial fraud detection requires classifying payment transactions within strict latency limits while leveraging informative structural connectivity from multi-hop payment graphs. Standard graph neural networks (GNNs) enforce uniform neighborhood expansion across all transactions, creating severe computational bottlenecks around highly connected accounts. We evaluate Adaptive Context Expansion (ACE), an applied systems framework that decouples context selection from neural message passing through a closed-form structural complexity score $C(v) = 0.70(1 - x_{\text{deg}}) + 0.30(1 - x_{\text{dens}})$. By dynamically routing individual transactions to 1-, 2-, or 3-hop temporal subgraphs, our approach reduces average context size while retaining competitive detection performance relative to fixed-hop baselines on GraphSAGE backbones under strict causal temporal evaluation. Across five random seeds and three GNN backbones on the Elliptic Bitcoin transaction graph, ACE reduces average context size by 18.2\% (8.25 vs 10.08 average nodes) and measured cold-start $B=1$ streaming latency by 22.5\% on GraphSAGE ($2.920\text{ ms}$ vs. $3.768\text{ ms}$) and 34.8\% on GCN ($3.030\text{ ms}$ vs. $4.650\text{ ms}$), achieving comparable PR-AUC performance to full 3-hop expansion ($0.3977 \pm 0.0543$ for ACE vs $0.4070 \pm 0.1030$ for Fixed-3-Hop) while reducing cross-seed PR-AUC standard deviation by 47.3\%. However, controlled ablation experiments reveal critical boundaries: a matched random routing baseline achieves $0.4380 \pm 0.0409$ PR-AUC on GraphSAGE, showing that topological deficits do not provide superior inductive routing guidance over matched stochastic hop selection. Furthermore, an edge-free tabular multilayer perceptron (MLP) baseline achieves $0.3831 \pm 0.0782$ PR-AUC, demonstrating that entity-level features provide a substantial portion of the predictive signal. These findings establish ACE as an effective systems-level efficiency optimization for GNN pipelines rather than a universal accuracy maximizer.
+Production engines for financial fraud detection must score payment transactions under strict latency budgets while exploiting multi-hop graph connectivity. Standard graph neural networks (GNNs) expand neighborhoods uniformly across all nodes, wasting compute on routine transactions and incurring high latency around hub accounts. We evaluate Adaptive Context Expansion (ACE), a systems framework that decouples context selection from message passing using a closed-form topological complexity score $C(v) = 0.70(1 - x_{\text{deg}}) + 0.30(1 - x_{\text{dens}})$. ACE routes individual transactions to 1-, 2-, or 3-hop temporal subgraphs prior to GNN forward execution. Across 5 random seeds on the Elliptic Bitcoin graph, truncating context depth reduces average neighborhood size by 18.2\% (8.25 vs. 10.08 nodes) and cuts cross-seed PR-AUC standard deviation by 47.3\%, matching 3-hop GraphSAGE accuracy ($0.3977 \pm 0.0543$ for ACE vs. $0.4070 \pm 0.1030$ for Fixed-3-Hop, non-significant). Cold-start streaming latency drops by 22.5\% on GraphSAGE ($2.920\text{ ms}$ vs. $3.768\text{ ms}$) and a measured 34.8\% on GCN ($3.030\text{ ms}$ vs. $4.650\text{ ms}$) under single-run, high-variance streaming evaluation. However, ablations show that structural heuristic routing does not outperform stochastic allocation: a matched random-routing baseline achieves $0.4380 \pm 0.0409$ PR-AUC on GraphSAGE at $2.743\text{ ms}$ latency and $7.86$ nodes, while Fixed-1-Hop runs in $1.995\text{ ms}$. Additionally, all evaluated GNN backbones are statistically indistinguishable on PR-AUC from an edge-free tabular multilayer perceptron (MLP) baseline ($0.3831 \pm 0.0782$), demonstrating that entity-level features carry the primary predictive signal. ACE thus serves as an applied systems-level context reduction tool rather than an accuracy-maximizing neural architecture.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -48,52 +48,45 @@ Financial fraud detection, temporal graph neural networks, adaptive context expa
 \section{Introduction}
 
 \subsection{Motivation}
-Financial institutions and transaction settlement platforms process high-velocity streams of payment activity, where automated surveillance systems must rapidly distinguish legitimate commerce from illicit financial flows, including money laundering, ransomware settlements, and fraudulent fund dispersion \cite{weber2019}. While conventional machine learning models operate primarily on tabular entity features such as transaction volumes and account velocity counts, financial crime inherently manifests as relational structures. Fraudulent activity frequently involves multi-step dispersion, peeling chains, and money-mule aggregations spanning complex transaction topologies \cite{weber2019,dou2020}.
+Financial surveillance systems process streaming transactions to detect money laundering, ransomware settlements, and fraudulent fund dispersion \cite{weber2019}. While traditional classifiers rely on tabular features such as transaction amounts and account velocities, financial crime often involves relational patterns—including peeling chains and multi-step money-mule networks \cite{weber2019,dou2020}.
 
-Graph Neural Networks (GNNs) provide an expressive inductive framework for this domain by recursively aggregating feature representations across graph neighborhoods \cite{kipf2017,hamilton2017,velickovic2018}. By capturing money-flow connectivity, GNNs can represent structural relationships invisible to tabular classifiers operating strictly on isolated node attributes. However, operational transaction surveillance imposes stringent constraints on decision latency. Production engines must score incoming transactions within milliseconds to prevent payment settlement delays. While relational context can improve classification metrics, expanding multi-hop graph neighborhoods incurs substantial computational latency, creating an operational tension between capturing relational depth and maintaining high-throughput inference.
+Graph Neural Networks (GNNs) capture these graph structures by aggregating features across connected payment histories \cite{kipf2017,hamilton2017,velickovic2018}. However, production surveillance engines must score incoming transactions within strict millisecond deadlines to avoid payment settlement delays. Extracting multi-hop graph neighborhoods expands input subgraphs, creating a trade-off between structural receptive field depth and real-time inference throughput.
 
-\subsection{Operational Problem with Uniform Context}
-In standard GNN deployments, neighborhood depth is governed by a static hyperparameter: an $L$-layer network aggregates information across a fixed $L$-hop radius for every node \cite{kipf2017,hamilton2017,velickovic2018}. In financial transaction graphs, applying uniform multi-hop expansion creates significant computational inefficiencies.
+\subsection{Operational Bottlenecks in Fixed Neighborhood Expansion}
+Standard GNN architectures govern context depth through a fixed hyperparameter: an $L$-layer network expands an $L$-hop neighborhood around every target transaction \cite{kipf2017,hamilton2017,velickovic2018}. Uniform expansion creates two primary operational bottlenecks in financial transaction graphs:
 
-First, transaction networks exhibit extreme degree heterogeneity, characterized by power-law degree distributions where exchange hot-wallets and merchant aggregators possess thousands of incident payment edges. Uniform multi-hop expansion (such as fixed 3-hop context) causes explosive combinatorial neighborhood growth around these high-degree hub accounts, dramatically increasing the number of edges and nodes that must be materialized, transferred to device memory, and processed through neural layers \cite{chiang2019,zeng2020}. Second, this computational expenditure is distributed uniformly, regardless of whether an individual transaction requires extensive context. Forcing uniform 3-hop expansion across routine, structurally simple transactions wastes memory bandwidth and arithmetic operations, inflating both mean and tail latency.
+First, transaction networks display heavy-tailed degree distributions. Merchant aggregators and cryptocurrency exchange hot-wallets possess thousands of incident payment edges. Uniform 3-hop expansion around these hub accounts triggers combinatorial neighborhood explosion, flooding device memory with thousands of transient nodes and edges \cite{chiang2019,zeng2020}. Second, uniform context depth allocates identical computational effort to every transaction, regardless of topological complexity. Routing simple transactions through full 3-hop extraction wastes memory bandwidth and arithmetic operations.
 
-Conversely, restricting models to a fixed 1-hop neighborhood avoids computational overhead but starves structurally complex transactions of the broader context necessary to trace multi-step dispersion legs. The central challenge is that context requirements vary across individual transactions, whereas standard GNN architectures enforce uniform context depth globally.
+Conversely, restricting models to a static 1-hop radius minimizes latency but truncates multi-step financial dispersion chains. Because context requirements vary by transaction, fixed global context depths are inherently sub-optimal.
 
-\subsection{Research Question \& Positioning of ACE}
-To address static receptive field inefficiencies, prior research has investigated adaptive receptive-field and dynamic-hop selection mechanisms in GNNs \cite{liu2019,ma2023,ma2021,yan2025,gao2025}. These prior works couple context selection with internal neural message-passing layers or co-training schedules, largely focusing on representational challenges such as over-smoothing or heterophily on static academic citation benchmarks.
+\subsection{Adaptive Context Expansion (ACE) Framework}
+Prior research has explored dynamic receptive fields to address over-smoothing or heterophily in static citation graphs \cite{liu2019,ma2023,ma2021,yan2025,gao2025}. These approaches typically integrate routing decisions into internal message-passing layers or parameterized neural policy modules.
 
-In this work, we investigate the central research question: \textit{Can transaction-level adaptive graph-context depth selection provide a useful predictive--computational trade-off compared with fixed-hop graph processing under a temporally causal fraud-detection protocol?}
+This paper addresses the practical systems question: \textit{Can transaction-level graph-context depth selection provide a useful efficiency--accuracy trade-off under a strict temporal causal evaluation protocol?}
 
-We formulate \textbf{Adaptive Context Expansion (ACE)} as an applied, system-level context-routing front-end for temporal financial fraud detection. Rather than proposing a new neural message-passing architecture or learning a parameterized routing policy, ACE is designed as an external, rule-based pre-extraction module that operates upstream of standard, unmodified GNN backbones (including GCN \cite{kipf2017}, GraphSAGE \cite{hamilton2017}, and GAT \cite{velickovic2018}). ACE computes a closed-form structural complexity score based on local topological deficits—specifically, a linear combination of degree deficit and 1-hop clustering density deficit—with zero trainable routing parameters. Based on training-set percentile thresholds, ACE dynamically routes each transaction to an induced 1-, 2-, or 3-hop temporal transaction subgraph prior to GNN forward execution.
+We examine \textbf{Adaptive Context Expansion (ACE)}, a system-level pre-extraction front-end for temporal fraud detection. ACE operates upstream of unmodified downstream GNN backbones, including GCN \cite{kipf2017}, GraphSAGE \cite{hamilton2017}, and GAT \cite{velickovic2018}. ACE computes a closed-form structural complexity score from local degree and clustering density deficits, requiring zero trainable routing parameters. Calibrated against training-set percentile thresholds, ACE routes each incoming transaction to an induced 1-, 2-, or 3-hop temporal subgraph prior to neural model execution.
 
 The principal contributions of this work are:
 \begin{itemize}
-    \item \textbf{Parameterless ACE Framework:} We formulate an external, rule-based context-routing mechanism that calculates an interpretable structural complexity score from local degree and density deficits, dynamically routing transactions to 1-, 2-, or 3-hop temporal subgraphs prior to executing unmodified GNN backbones.
-    \item \textbf{Strict Multi-Seed Temporal Evaluation:} Across five random seeds and three GNN backbones under strict zero-lookahead temporal controls on the Elliptic benchmark, we demonstrate that ACE cuts average context size by 18.2\% (8.25 vs. 10.08 nodes) and measured cold-start $B=1$ streaming latency by 22.5\% on GraphSAGE while preserving PR-AUC performance ($0.3977 \pm 0.0543$ vs. $0.4070 \pm 0.1030$) and reducing cross-seed PR-AUC standard deviation by 47.3\%.
-    \item \textbf{Controlled Ablation \& Boundary Analysis:} Through a matched-distribution random-routing ablation, we show that random hop matching achieves $0.4380 \pm 0.0409$ PR-AUC on GraphSAGE, showing that topological deficit heuristics are not superior to stochastic context allocation. We further demonstrate that an edge-free tabular MLP achieves $0.3831 \pm 0.0782$ PR-AUC, exposing strong entity feature dominance.
-    \item \textbf{De-Confounded Latency \& Cross-Dataset Audit:} We resolve cache-hit inflation in preliminary benchmarks, establishing cold-start latency gains ($2.920\text{ ms}$ GraphSAGE, $3.030\text{ ms}$ GCN), and provide initial cross-dataset validation on the YelpChi benchmark.
+    \item \textbf{Parameterless Context Routing:} We evaluate a pre-extraction routing module that computes local topological complexity from degree and density deficits, allocating 1-, 2-, or 3-hop temporal subgraphs to unmodified GNN models.
+    \item \textbf{Causal Multi-Seed Benchmark:} Across 5 random seeds on the Elliptic benchmark under zero-lookahead temporal controls, ACE reduces average context size by 18.2\% (8.25 vs. 10.08 nodes) and measured streaming latency by 22.5\% on GraphSAGE while preserving PR-AUC ($0.3977 \pm 0.0543$ vs. $0.4070 \pm 0.1030$) and cutting cross-seed PR-AUC standard deviation by 47.3\%.
+    \item \textbf{Controlled Ablations:} A matched-distribution random-routing ablation ($0.4380 \pm 0.0409$ PR-AUC on GraphSAGE) shows that heuristic structural scores do not outperform stochastic hop allocation. On GraphSAGE, Random-Matched outperforms ACE on PR-AUC, latency ($2.743\text{ ms}$), and node count ($7.86$), while Fixed-1-Hop is cheaper ($1.995\text{ ms}$). Furthermore, GNN backbones are statistically indistinguishable from an edge-free tabular MLP ($0.3831 \pm 0.0782$ PR-AUC), demonstrating feature dominance.
+    \item \textbf{De-Confounded Latency Analysis:} We identify and remove graph cache-hit inflation from preliminary reports, establishing measured cold-start streaming latency gains ($2.920\text{ ms}$ GraphSAGE, $3.030\text{ ms}$ GCN) under single-run, high-variance evaluation, alongside external validation on YelpChi.
 \end{itemize}
 
 \section{Related Work}
 
-\subsection{Financial Fraud Detection with Graph Neural Networks}
-Graph Neural Networks have emerged as a prominent methodology for financial crime surveillance due to their capacity to capture relational payment topologies \cite{weber2019,dou2020,liu2021,liu2020,tang2022}. Weber et al. \cite{weber2019} introduced the Elliptic Bitcoin dataset comprising 203,769 transactions and 234,355 directed edges over 49 chronological time steps, benchmarking GCNs against traditional machine learning classifiers. Dou et al. \cite{dou2020} developed CARE-GNN, employing reinforcement learning to filter camouflage fraud in credit card networks. Liu et al. \cite{liu2021} proposed PC-GNN to address class imbalance via pick-and-choose neighborhood sampling. Liu et al. \cite{liu2020} introduced GraphConsis to handle inconsistency across relations. Tang et al. \cite{tang2022} presented DGraph-FIN, a massive dynamic financial graph benchmark for fraud detection. These works confirm the value of graph learning in financial surveillance, although standard deployments commonly enforce static receptive fields during inference.
+\subsection{GNNs in Financial Crime Surveillance}
+Graph Neural Networks are widely applied in financial surveillance to model transaction connectivity \cite{weber2019,dou2020,liu2021,liu2020,tang2022}. Weber et al. \cite{weber2019} released the Elliptic Bitcoin dataset (203,769 transactions, 234,355 edges over 49 time steps) and benchmarked GCNs against traditional machine learning. General GNN fraud detection methods have been surveyed by Wang et al. \cite{wang2021}. Dou et al. \cite{dou2020} developed CARE-GNN, using reinforcement learning to filter camouflage fraud in online review and transaction networks. Liu et al. \cite{liu2021} proposed PC-GNN for class imbalance, while Liu et al. \cite{liu2020} introduced GraphConsis to handle relation inconsistencies. Tang et al. \cite{tang2022} published DGraph for dynamic financial anomaly detection. These frameworks establish graph learning utility but rely on fixed context radii during inference.
 
-\subsection{Adaptive Receptive Fields and Dynamic-Hop GNNs}
-To overcome the rigidity of fixed neighborhood depths, several adaptive receptive-field architectures have been proposed:
-\begin{itemize}
-    \item \textbf{GeniePath \cite{liu2019}:} Employs adaptive path layers combining parameterized attention for breadth exploration with recurrent gates for depth exploration across multi-hop graphs.
-    \item \textbf{GRARF \cite{ma2023}:} Uses reinforcement learning policy optimization to discretely select informative nodes within multi-hop neighborhoods to mitigate over-smoothing.
-    \item \textbf{STAR-GNN \cite{ma2021}:} Incorporates structural representations of induced subgraphs to dynamically adapt receptive fields during message passing.
-    \item \textbf{Selective-Hop GNN \cite{yan2025}:} Filters multi-hop features to address graph heterophily across node classification benchmarks.
-    \item \textbf{ADRP-GNN \cite{gao2025}:} Couples monolayer multi-hop convolutions with a neural meta-learner to adaptively select node-specific aggregation depths.
-\end{itemize}
+\subsection{Adaptive Neighborhood Expansion}
+Several architectures adapt receptive fields during model execution. GeniePath \cite{liu2019} combines adaptive path layers with attention and recurrent gating to select receptive paths. GRARF \cite{ma2023} uses reinforcement learning to pick informative nodes and prevent over-smoothing. STAR-GNN \cite{ma2021} encodes induced subgraphs to dynamically adapt receptive fields. Selective-Hop GNN \cite{yan2025} filters multi-hop features to handle heterophily, while ADRP-GNN \cite{gao2025} uses a neural meta-learner for monolayer depth selection.
 
-\subsection{Subgraph Sampling and Scalable Graph Learning}
-To scale GNNs to large graphs, sampling techniques partition or approximate neighborhoods. Chiang et al. \cite{chiang2019} proposed Cluster-GCN, partitioning graphs into subgraphs via clustering algorithms. Zeng et al. \cite{zeng2020} developed GraphSAINT, sampling subgraphs via random walks or node/edge samplers to construct unbiased estimators. While sampling techniques focus on scalable batch training, ACE focuses on per-transaction context routing during inference.
+\subsection{Subgraph Sampling Methods}
+To scale training, sampling algorithms partition input graphs. Cluster-GCN \cite{chiang2019} partitions graphs using clustering algorithms, while GraphSAINT \cite{zeng2020} samples subgraphs via random walks or edge samplers. These methods target scalable training batches, whereas ACE targets transaction-level context selection during real-time inference.
 
-\subsection{Related-Work Comparison Taxonomy}
-Table~\ref{tab:related_work} provides a structured taxonomy comparing representative prior adaptive and sampling GNN frameworks with the ACE framework.
+\subsection{Taxonomy Comparison}
+Table~\ref{tab:related_work} compares prior adaptive and sampling GNN frameworks with ACE.
 
 \begin{table*}[t]
 \caption{Taxonomy and Structural Comparison of Adaptive Graph Learning Frameworks vs. ACE}
@@ -110,7 +103,7 @@ STAR-GNN \cite{ma2021} & Citation / Knowledge Graphs & Structural Subgraph Encod
 Selective-Hop \cite{yan2025} & Heterophilous Graphs & Adaptive Feature Filtering & Hop Selection & No (Internal Layer) & No (Static) & Heterophily Filtering \\
 ADRP-GNN \cite{gao2025} & Academic Benchmarks & Neural Meta-Learner & Monolayer Depth & No (Internal Meta-Net) & No (Static) & Receptive Field Selection \\
 GraphSAINT \cite{zeng2020} & Large Static Graphs & Stochastic Graph Sampling & Fixed Budget & No (Batch Sampler) & No (Static) & Training Scalability \\
-CARE-GNN \cite{dou2020} & Credit Card Fraud & Neighbor Relation Filtering & Fixed Depth & No (Aggregation Layer) & No (Static) & Anti-Camouflage \\
+CARE-GNN \cite{dou2020} & Online Review / Trans. & Neighbor Relation Filtering & Fixed Depth & No (Aggregation Layer) & No (Static) & Anti-Camouflage \\
 PC-GNN \cite{liu2021} & Financial Fraud & Label-Balanced Sampling & Fixed Depth & No (Aggregation Layer) & No (Static) & Class Imbalance \\
 \midrule
 \textbf{ACE (Ours)} & \textbf{Financial Fraud Stream} & \textbf{Closed-Form Deficit Score} & \textbf{1, 2, or 3 Hops} & \textbf{Yes (Pre-Extraction Front-End)} & \textbf{Yes (Zero Lookahead)} & \textbf{Latency \& Context Efficiency} \\
@@ -119,36 +112,36 @@ PC-GNN \cite{liu2021} & Financial Fraud & Label-Balanced Sampling & Fixed Depth 
 }
 \end{table*}
 
-\section{Problem Formulation \& Architecture}
+\section{Problem Formulation \& ACE Architecture}
 
-\subsection{Causal Temporal Transaction Graph}
-We model financial transactions as a directed temporal graph $\mathcal{G} = (\mathcal{V}, \mathcal{E}, \mathcal{T})$, where $|\mathcal{V}| = 203,769$ transactions, $|\mathcal{E}| = 234,355$ directed payment edges, and $\mathcal{T} = \{1, \dots, 49\}$ represents chronological time steps. Each transaction $v \in \mathcal{V}$ possesses timestamp $t(v)$, feature vector $\mathbf{x}_v \in \mathbb{R}^{165}$, and label $y_v \in \{-1, 0, 1\}$ (illicit: $1$, licit: $0$, unlabeled: $-1$).
+\subsection{Temporal Transaction Graph}
+We represent financial transactions as a directed temporal graph $\mathcal{G} = (\mathcal{V}, \mathcal{E}, \mathcal{T})$, with $|\mathcal{V}| = 203,769$ transactions, $|\mathcal{E}| = 234,355$ directed edges, and chronological time steps $\mathcal{T} = \{1, \dots, 49\}$. Each transaction node $v \in \mathcal{V}$ has timestamp $t(v)$, feature vector $\mathbf{x}_v \in \mathbb{R}^{165}$, and binary label $y_v \in \{0, 1\}$ ($1$: illicit, $0$: licit, $-1$: unlabeled).
 
-To enforce strict causal temporal validity, the dataset is partitioned chronologically:
+We split the dataset chronologically to prevent temporal lookahead:
 \begin{itemize}
-    \item \textbf{Training Set ($\mathcal{V}_{\text{train}}$):} Timestamps $1 \le t(v) \le 34$ ($29,894$ transactions) for threshold calibration and parameter optimization.
-    \item \textbf{Validation Set ($\mathcal{V}_{\text{val}}$):} Timestamps $35 \le t(v) \le 40$ ($6,697$ transactions) for checkpoint selection based on peak validation ROC-AUC.
-    \item \textbf{Test Set ($\mathcal{V}_{\text{test}}$):} Timestamps $41 \le t(v) \le 49$ ($9,973$ labeled transactions) evaluated strictly once without future lookahead ($t(u) \le t(v)$).
+    \item \textbf{Training Set ($\mathcal{V}_{\text{train}}$):} Timestamps $1 \le t(v) \le 34$ ($29,894$ transactions) for score threshold calibration and model training.
+    \item \textbf{Validation Set ($\mathcal{V}_{\text{val}}$):} Timestamps $35 \le t(v) \le 40$ ($6,697$ transactions) for early stopping based on validation ROC-AUC.
+    \item \textbf{Test Set ($\mathcal{V}_{\text{test}}$):} Timestamps $41 \le t(v) \le 49$ ($9,973$ labeled transactions) evaluated strictly using past transaction edges ($t(u) \le t(v)$).
 \end{itemize}
 
-\subsection{Top-10 Degree Truncation}
-For target transaction $v$, the temporal 1-hop neighborhood is $\mathcal{N}_1(v) = \{u \in \mathcal{V} \setminus \{v\} \mid ((u, v) \in \mathcal{E} \lor (v, u) \in \mathcal{E}) \land t(u) \le t(v)\}$. The recursive $h$-hop neighborhood $\mathcal{N}_h(v)$ aggregates temporal paths of length $\le h$. To bound memory footprints on high-degree hub nodes, top-10 degree truncation is enforced across all configurations:
+\subsection{Hub Degree Truncation}
+For target transaction $v$, the 1-hop temporal neighborhood is $\mathcal{N}_1(v) = \{u \in \mathcal{V} \setminus \{v\} \mid ((u, v) \in \mathcal{E} \lor (v, u) \in \mathcal{E}) \land t(u) \le t(v)\}$. Higher-order $h$-hop neighborhoods $\mathcal{N}_h(v)$ contain directed paths of length $\le h$. To limit neighborhood expansion around hub accounts, top-10 degree truncation is applied across all models:
 \begin{equation}
 \mathcal{V}_{\text{top-}k}(v) = \text{TopK}_{u \in \mathcal{N}_h(v)}(\text{deg}(u), \; k=10)
 \end{equation}
-The materialized subgraph is $\mathcal{G}_{\text{sub}}(v) = (\mathcal{V}_{\text{sub}}(v), \mathcal{E}_{\text{sub}}(v))$ with node set $\mathcal{V}_{\text{sub}}(v) = \{v\} \cup \mathcal{V}_{\text{top-}k}(v)$.
+The induced subgraph is $\mathcal{G}_{\text{sub}}(v) = (\mathcal{V}_{\text{sub}}(v), \mathcal{E}_{\text{sub}}(v))$ with $\mathcal{V}_{\text{sub}}(v) = \{v\} \cup \mathcal{V}_{\text{top-}k}(v)$.
 
-\subsection{ACE Structural Complexity Heuristic}
-ACE determines the expansion depth $h(v) \in \{1, 2, 3\}$ using a closed-form topological complexity metric $C(v) \in [0, 1]$:
+\subsection{Closed-Form Structural Complexity Score}
+ACE assigns hop depth $h(v) \in \{1, 2, 3\}$ based on a closed-form topological score $C(v) \in [0, 1]$:
 \begin{equation}
 C(v) = 0.70 \cdot (1 - x_{\text{deg}}(v)) + 0.30 \cdot (1 - x_{\text{density}}(v))
 \end{equation}
-where $x_{\text{deg}}(v) = \min(\text{deg}(v)/10.0, 1.0)$ and $x_{\text{density}}(v)$ is the induced undirected graph density of $\mathcal{N}_1(v)$:
+where $x_{\text{deg}}(v) = \min(\text{deg}(v)/10.0, 1.0)$ and $x_{\text{density}}(v)$ is the 1-hop induced neighborhood density:
 \begin{equation}
 x_{\text{density}}(v) = \begin{cases} \dfrac{2 \cdot |\mathcal{E}(\mathcal{G}[\mathcal{N}_1(v)])|}{|\mathcal{N}_1(v)| \cdot (|\mathcal{N}_1(v)| - 1)}, & \text{if } |\mathcal{N}_1(v)| > 1 \\ 0.0, & \text{if } |\mathcal{N}_1(v)| \le 1 \end{cases}
 \end{equation}
 
-Using training-set percentiles $T_1 = 0.8600$ (P40) and $T_2 = 0.9300$ (P70), transactions are routed as:
+Calibrated on training percentiles $T_1 = 0.8600$ (P40) and $T_2 = 0.9300$ (P70), routing follows:
 \begin{equation}
 h(v) = \begin{cases}
 1, & \text{if } C(v) < T_1 - 10^{-6} \\
@@ -156,7 +149,7 @@ h(v) = \begin{cases}
 3, & \text{if } C(v) \ge T_2 - 10^{-6}
 \end{cases}
 \end{equation}
-This routes 25.61\% of test transactions to 1-hop, 31.96\% to 2-hop, and 42.43\% to 3-hop context. Figure~\ref{fig:workflow} details the overall ACE pipeline.
+This routes 25.61\% of test transactions to 1-hop, 31.96\% to 2-hop, and 42.43\% to 3-hop context. Fig.~\ref{fig:workflow} illustrates the ACE execution pipeline, and Fig.~\ref{fig:hop_dist} shows the hop distribution.
 
 \begin{figure}[t]
 \centering
@@ -174,23 +167,23 @@ This routes 25.61\% of test transactions to 1-hop, 31.96\% to 2-hop, and 42.43\%
 
 \section{Experimental Setup}
 
-\subsection{Benchmark Datasets}
-Primary evaluation is conducted on the public Elliptic Bitcoin transaction dataset \cite{weber2019}, comprising 203,769 transactions and 234,355 payment edges across 49 chronological time steps. Initial external validation is performed on the YelpChi review fraud dataset (45,954 nodes, 3,846,979 edges).
+\subsection{Datasets}
+We evaluate models primarily on the Elliptic Bitcoin dataset \cite{weber2019} (203,769 transactions, 234,355 edges, 49 time steps). External validation is conducted on the YelpChi review fraud dataset (45,954 nodes, 3,846,979 edges).
 
-\subsection{Evaluated Model Configurations}
-To isolate context effects, seven distinct context strategies are evaluated across three standard GNN backbones (\textbf{GraphSAGE}, \textbf{GCN}, and \textbf{GAT}):
+\subsection{Evaluated Strategies}
+We test seven context routing strategies across three GNN backbones (\textbf{GraphSAGE}, \textbf{GCN}, and \textbf{GAT}):
 \begin{enumerate}
     \item \textbf{Fixed-1-Hop:} Uniform 1-hop expansion ($h=1$).
     \item \textbf{Fixed-2-Hop:} Uniform 2-hop expansion ($h=2$).
     \item \textbf{Fixed-3-Hop:} Uniform 3-hop expansion ($h=3$).
-    \item \textbf{ACE Adaptive:} Dynamic routing based on $C(v)$.
-    \item \textbf{Random-Matched:} Random hop depth sampled from ACE's exact hop probability distribution ($P(1)=0.2561, P(2)=0.3196, P(3)=0.4243$).
-    \item \textbf{MLP (Node-Only):} 2-layer tabular neural network operating strictly on isolated 165 node features without graph connectivity.
+    \item \textbf{ACE Adaptive:} Dynamic score-based routing via $C(v)$.
+    \item \textbf{Random-Matched:} Stochastic routing matching ACE's hop probabilities ($P(1)=0.2561, P(2)=0.3196, P(3)=0.4243$).
+    \item \textbf{MLP (Node-Only):} Tabular 2-layer neural network trained strictly on isolated 165 node features without graph edges.
     \item \textbf{Full-Graph GCN:} Full historical graph snapshot with temporal edge masking.
 \end{enumerate}
 
-\subsection{Hyperparameters \& Training Protocol}
-All models are trained using cross-entropy with minority-class loss reweighting ($w_{\text{illicit}} \approx 10.0$) using the Adam optimizer with learning rate $\eta = 0.001$, hidden dimension $d_h = 128$ (for GraphSAGE and GCN), and 2-layer architectures. For GAT, $d_h = 16$ with 4 attention heads (64 total channels) is employed. Training runs for 30 epochs with checkpoint saving governed strictly by validation ROC-AUC on $\mathcal{V}_{\text{val}}$. All metrics are reported over 5 fixed random seeds ($42, 123, 456, 789, 2024$) with sample standard deviations ($\text{ddof}=1$).
+\subsection{Training Protocol}
+Models are trained with weighted cross-entropy ($w_{\text{illicit}} \approx 10.0$) using Adam ($\eta = 0.001$, hidden dimension $d_h = 128$ for GraphSAGE and GCN, 2 layers). For GAT, $d_h = 16$ with 4 attention heads (64 total channels) is used. Training runs for 30 epochs, selecting the checkpoint with peak validation ROC-AUC on $\mathcal{V}_{\text{val}}$. All metrics report 5 fixed random seeds ($42, 123, 456, 789, 2024$) with sample standard deviations ($\text{ddof}=1$).
 
 \section{Experimental Master Results}
 
@@ -231,13 +224,14 @@ All models are trained using cross-entropy with minority-class loss reweighting 
 }
 \end{table*}
 
-\subsection{Master Results Analysis}
-Table~\ref{tab:master_results} presents the 5-seed master benchmark across all baselines on the held-out test split. 
-Key empirical observations include:
+\subsection{Master Benchmark Findings}
+Table~\ref{tab:master_results} summarizes 5-seed performance on the test split. Fig.~\ref{fig:pr_nodes} and Fig.~\ref{fig:multiseed} plot accuracy-efficiency tradeoffs and seed distributions.
+
+Key observations include:
 \begin{enumerate}
     \item \textbf{Descriptive Comparison against Fixed-2-Hop:} ACE achieves higher mean PR-AUC than Fixed-2-Hop across all three evaluated backbones (GraphSAGE: 0.3977 vs. 0.3677; GCN: 0.2965 vs. 0.2467; GAT: 0.3082 vs. 0.2827) while operating on slightly smaller average subgraphs (8.25 vs. 8.54 nodes). These are descriptive mean differences and should not be interpreted as statistically significant superiority.
-    \item \textbf{GraphSAGE Context Retention:} On GraphSAGE, ACE preserves mean detection efficacy relative to Fixed-3-Hop ($0.3977 \pm 0.0543$ vs. $0.4070 \pm 0.1030$, difference statistically non-significant, $p=0.7291$) while reducing cross-seed PR-AUC standard deviation by 47.3\%.
-    \item \textbf{Tabular Feature Signal:} The edge-free tabular MLP achieves $0.3831 \pm 0.0782$ PR-AUC and $0.4293 \pm 0.0577$ Macro F1, demonstrating that entity-level features provide a substantial portion of the predictive signal on this benchmark.
+    \item \textbf{GraphSAGE Context Retention:} On GraphSAGE, ACE preserves mean detection efficacy relative to Fixed-3-Hop ($0.3977 \pm 0.0543$ vs. $0.4070 \pm 0.1030$, non-significant, $p=0.7291$) while reducing cross-seed PR-AUC standard deviation by 47.3\%.
+    \item \textbf{Tabular Feature Signal:} An edge-free tabular MLP achieves $0.3831 \pm 0.0782$ PR-AUC and $0.4293 \pm 0.0577$ Macro F1, matching all GNN backbones and showing that node features provide the primary predictive signal on this benchmark.
 \end{enumerate}
 
 \begin{figure}[t]
@@ -255,42 +249,42 @@ Key empirical observations include:
 \end{figure}
 
 \subsection{Paired Significance Tests}
-Table~\ref{tab:paired_tests} reports exploratory paired $t$-tests ($N=5$) assessing whether observed performance differences are statistically distinguishable.
+Table~\ref{tab:paired_tests} details exploratory paired $t$-tests ($N=5$) comparing context strategies.
 
 \begin{table}[htbp]
-\caption{Exploratory Paired Significance Tests ($N=5$ Seeds, Two-Sided $p$-values, uncorrected)}
+\caption{Exploratory Paired Significance Tests ($N=5$ Seeds, Two-Sided $p$-values, Raw and Holm-Adjusted)}
 \label{tab:paired_tests}
 \centering
 \resizebox{\linewidth}{!}{%
-\begin{tabular}{lllrrcc}
+\begin{tabular}{lllrrccc}
 \toprule
-\textbf{Arch} & \textbf{Metric} & \textbf{Comparison} & \textbf{Mean $\Delta$} & \textbf{$t$-stat} & \textbf{$p$-value} & \textbf{Cohen $d_z$} \\
+\textbf{Arch} & \textbf{Metric} & \textbf{Comparison} & \textbf{Mean $\Delta$} & \textbf{$t$-stat} & \textbf{$p_{\text{raw}}$} & \textbf{$p_{\text{adj}}$} & \textbf{Cohen $d_z$} \\
 \midrule
-GraphSAGE & PR-AUC & ACE vs Fixed-3 & $-0.0093$ & $-0.371$ & $0.7291$ & $-0.166$ \\
-GraphSAGE & PR-AUC & ACE vs Fixed-2 & $+0.0299$ & $+0.550$ & $0.6117$ & $+0.246$ \\
-GraphSAGE & PR-AUC & ACE vs Random & $-0.0404$ & $-2.975$ & $\mathbf{0.0409^{*}}$ & $-1.331$ \\
-GraphSAGE & PR-AUC & ACE vs MLP & $+0.0146$ & $+0.286$ & $0.7892$ & $+0.128$ \\
-GraphSAGE & F1 & ACE vs Fixed-3 & $+0.0337$ & $+1.843$ & $0.1391$ & $+0.824$ \\
-GraphSAGE & F1 & ACE vs Fixed-2 & $+0.1061$ & $+2.190$ & $0.0937$ & $+0.979$ \\
+GraphSAGE & PR-AUC & ACE vs Fixed-3 & $-0.0093$ & $-0.371$ & $0.7291$ & $1.0000$ & $-0.166$ \\
+GraphSAGE & PR-AUC & ACE vs Fixed-2 & $+0.0299$ & $+0.550$ & $0.6117$ & $1.0000$ & $+0.246$ \\
+GraphSAGE & PR-AUC & ACE vs Random & $-0.0404$ & $-2.975$ & $\mathbf{0.0409^{*}}$ & $0.3684$ & $-1.331$ \\
+GraphSAGE & PR-AUC & ACE vs MLP & $+0.0146$ & $+0.286$ & $0.7892$ & $1.0000$ & $+0.128$ \\
+GraphSAGE & F1 & ACE vs Fixed-3 & $+0.0337$ & $+1.843$ & $0.1391$ & $0.9735$ & $+0.824$ \\
+GraphSAGE & F1 & ACE vs Fixed-2 & $+0.1061$ & $+2.190$ & $0.0937$ & $0.7499$ & $+0.979$ \\
 \midrule
-GCN & PR-AUC & ACE vs Fixed-3 & $+0.0044$ & $+0.267$ & $0.8028$ & $+0.119$ \\
-GCN & PR-AUC & ACE vs Fixed-2 & $+0.0498$ & $+1.333$ & $0.2534$ & $+0.596$ \\
-GCN & F1 & ACE vs Fixed-2 & $+0.0890$ & $+3.168$ & $\mathbf{0.0339^{*}}$ & $+1.417$ \\
-GCN & F1 & ACE vs MLP & $-0.1078$ & $-3.773$ & $\mathbf{0.0196^{*}}$ & $-1.687$ \\
+GCN & PR-AUC & ACE vs Fixed-3 & $+0.0044$ & $+0.267$ & $0.8028$ & $1.0000$ & $+0.119$ \\
+GCN & PR-AUC & ACE vs Fixed-2 & $+0.0498$ & $+1.333$ & $0.2534$ & $1.0000$ & $+0.596$ \\
+GCN & F1 & ACE vs Fixed-2 & $+0.0890$ & $+3.168$ & $\mathbf{0.0339^{*}}$ & $0.3392$ & $+1.417$ \\
+GCN & F1 & ACE vs MLP & $-0.1078$ & $-3.773$ & $\mathbf{0.0196^{*}}$ & $0.2151$ & $-1.687$ \\
 \midrule
-GAT & PR-AUC & ACE vs Fixed-2 & $+0.0255$ & $+0.677$ & $0.5354$ & $+0.303$ \\
-GAT & F1 & ACE vs Fixed-2 & $+0.0515$ & $+4.261$ & $\mathbf{0.0130^{*}}$ & $+1.906$ \\
+GAT & PR-AUC & ACE vs Fixed-2 & $+0.0255$ & $+0.677$ & $0.5354$ & $1.0000$ & $+0.303$ \\
+GAT & F1 & ACE vs Fixed-2 & $+0.0515$ & $+4.261$ & $\mathbf{0.0130^{*}}$ & $0.1565$ & $+1.906$ \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
-In these exploratory paired $t$-tests, ACE achieves statistically significant Macro F1 gains over Fixed-2-Hop on GCN ($p=0.0339^*$) and GAT ($p=0.0130^*$), while Random-matched significantly outperforms ACE on GraphSAGE PR-AUC ($p=0.0409^*$).
+In these exploratory paired $t$-tests, ACE achieves nominally significant (uncorrected) Macro F1 gains over Fixed-2-Hop on GCN ($p=0.0339^*$) and GAT ($p=0.0130^*$), while Random-matched nominally outperforms ACE on GraphSAGE PR-AUC ($p=0.0409^*$). On GCN, ACE exhibits lower Macro F1 than the tabular MLP ($\Delta = -0.1078, p = 0.0196$, uncorrected). With 12 exploratory tests, the Bonferroni threshold is $0.05/12 \approx 0.0042$, and no test survives correction (all Holm-adjusted $p \ge 0.1565$).
 
 \section{Computational Efficiency \& Latency Audit}
 
 \subsection{Cold-Start Streaming Latency Audit}
-Table~\ref{tab:latency_audit} details the standardized cold-start streaming latency audit across 1,000 test transactions evaluated individually ($B=1$, \texttt{use\_cache=False}). Figure~\ref{fig:latency_nodes} illustrates latency vs node volume.
+Table~\ref{tab:latency_audit} reports cold-start streaming latency across 1,000 test transactions evaluated individually ($B=1$, \texttt{use\_cache=False}). Fig.~\ref{fig:latency_nodes} plots latency versus node volume.
 
 \begin{table}[htbp]
 \caption{Cold-Start Streaming Latency Benchmark ($B=1$, RTX 3050)}
@@ -333,17 +327,17 @@ Table~\ref{tab:latency_audit} details the standardized cold-start streaming late
 \label{fig:latency_nodes}
 \end{figure}
 
-\subsection{Resolution of Cache Inflation \& Benchmark Variability}
-Earlier preliminary benchmark reports claimed an end-to-end latency reduction of 60\%--66\% for ACE. Our forensic systems audit revealed that these earlier numbers were confounded by in-memory graph cache lookup hits ($t_{\text{ext}} \approx 0.001\text{ ms}$ under 33.3\%--66.7\% hit rates). 
+\subsection{Cache Removal and Latency Variance}
+Preliminary benchmarks exhibited cache-hit inflation ($t_{\text{ext}} \approx 0.001\text{ ms}$ under in-memory cache hits), which was identified and removed in the cold-start audit.
 
-Under true cold-start streaming ($B=1$ transaction arrivals, \texttt{use\_cache=False} on an NVIDIA RTX 3050 GPU), ACE yields a genuine \textbf{22.5\%} latency reduction on GraphSAGE ($2.920\text{ ms}$ vs. $3.768\text{ ms}$) and \textbf{34.8\%} on GCN ($3.030\text{ ms}$ vs. $4.650\text{ ms}$). This scaling aligns directly with the 18.15\% reduction in average node volume across the test set (8.25 vs. 10.08 nodes, corresponding to 8.01 vs. 9.87 nodes in the 1,000-transaction cold-start latency sample). On GAT, dynamic attention mechanism overheads over variable graph structures cause latency degradation (+15.7\%), demonstrating that attention models require uniform batch tensors.
+Under true cold-start streaming ($B=1$ transaction arrivals, \texttt{use\_cache=False} on an NVIDIA RTX 3050 GPU), ACE yields a measured \textbf{22.5\%} latency reduction on GraphSAGE ($2.920\text{ ms}$ vs. $3.768\text{ ms}$) and \textbf{34.8\%} on GCN ($3.030\text{ ms}$ vs. $4.650\text{ ms}$) under single-run, high-variance streaming evaluation. However, Random-Matched ($2.743\text{ ms}$) and Fixed-1-Hop ($1.995\text{ ms}$) achieve lower latency than ACE on GraphSAGE, demonstrating that the latency benefit derives from reduced average context depth rather than the structural complexity score. Furthermore, per-transaction latency variance is large relative to the mean gaps across strategies (e.g., GraphSAGE Fixed-3: $3.768 \pm 4.061\text{ ms}$), so measured latency differences are indicative rather than statistically tested. On GAT, dynamic attention mechanism overheads over variable graph structures cause latency degradation (+15.7\%), demonstrating that attention models require uniform batch tensors.
 
-Note that GraphSAGE Fixed-2-Hop exhibits a large standard deviation ($3.970 \pm 43.314\text{ ms}$). Inspection confirms this high variability is driven by intermittent, extreme extraction timing spikes when querying un-truncated 2-hop neighborhoods around major hub nodes during individual transaction arrivals.
+Note that GraphSAGE Fixed-2-Hop exhibits a large standard deviation ($3.970 \pm 43.314\text{ ms}$). Inspection confirms this high variability is driven by intermittent, extreme neighborhood extraction timing spikes when querying un-truncated 2-hop neighborhoods around major hub accounts during individual transaction arrivals.
 
 \section{Diagnostic Ablations \& Audits}
 
-\subsection{Rejection of Heuristic Routing Superiority}
-Phase 3B evaluated Random-matched routing drawing from ACE's exact hop probability distribution. On GraphSAGE, Random-matched achieves $0.4380 \pm 0.0409$ PR-AUC, significantly outperforming ACE ($0.3977 \pm 0.0543, p=0.0409^*$). As shown in Figure~\ref{fig:random_ablation}, results suggest that the observed efficiency benefits are driven substantially by reduced context depth rather than by superior topological discrimination.
+\subsection{Random-Routing Control}
+Control experiments evaluated Random-matched routing drawing from ACE's exact hop probability distribution. On GraphSAGE, Random-matched achieves $0.4380 \pm 0.0409$ PR-AUC, outperforming ACE ($0.3977 \pm 0.0543, p=0.0409^*$). As shown in Fig.~\ref{fig:random_ablation}, efficiency benefits stem from context truncation rather than topological heuristic routing.
 
 \begin{figure}[t]
 \centering
@@ -352,20 +346,20 @@ Phase 3B evaluated Random-matched routing drawing from ACE's exact hop probabili
 \label{fig:random_ablation}
 \end{figure}
 
-\subsection{Learned Router Diagnostic (30.49\% Loss Ties)}
-The original learned-router configuration collapsed to 1-hop routing on the test set. After diagnosing the loss-tie issue (a \textbf{30.49\% loss-tie rate} where shallow graph connectivity causes mathematically identical cross-entropy losses across 1-, 2-, and 3-hop subgraphs), Variant B yields $0.3763 \pm 0.0764$ PR-AUC, suggesting that the evaluated local structural features provide limited predictive information for selecting the most effective context depth. Continuous softmax evaluation yields ROC-AUC = $0.8488 \pm 0.0126$, reproducing Fixed-1-Hop performance.
+\subsection{Learned Router Diagnostic}
+The original learned-router configuration collapsed to 1-hop routing on the test set. After diagnosing the loss-tie issue (a \textbf{30.49\% loss-tie rate} where shallow graph connectivity causes mathematically identical cross-entropy losses across 1-, 2-, and 3-hop subgraphs), Variant B yields $0.3763 \pm 0.0764$ PR-AUC, suggesting that the evaluated local structural features provide limited predictive information for selecting the most effective context depth.
 
 \subsection{Linear Weight Sensitivity Analysis}
-Across 40 evaluation runs over four linear weight configurations $(0.50, 0.50)$, $(0.60, 0.40)$, $(0.70, 0.30)$, $(0.80, 0.20)$ with training-quantile recalibrated thresholds ($T_1, T_2$), GraphSAGE ACE PR-AUC ranged from $0.3212 \pm 0.0717$ (at $0.80/0.20$, $T_1=0.84, T_2=0.92$) to $0.3669 \pm 0.0313$ (at $0.60/0.40$, $T_1=0.88, T_2=0.94$), with $(0.50, 0.50)$ achieving $0.3530 \pm 0.0917$ ($T_1=0.90, T_2=0.95$) and $(0.70, 0.30)$ achieving $0.3467 \pm 0.0790$ ($T_1=0.86, T_2=0.93$). On GCN, mean PR-AUC ranged between $0.2549 \pm 0.0442$ and $0.2849 \pm 0.0513$. Because percentile thresholds recalibrate to P40 and P70 of each configuration's training score distribution, the test hop routing distribution remains invariant (25.58\% 1-hop, 31.96\% 2-hop, 42.46\% 3-hop).
+Across 40 evaluation runs over four linear weight configurations $(0.50, 0.50)$, $(0.60, 0.40)$, $(0.70, 0.30)$, $(0.80, 0.20)$ with training-quantile recalibrated thresholds ($T_1, T_2$), GraphSAGE ACE PR-AUC ranged from $0.3212 \pm 0.0717$ (at $0.80/0.20$, $T_1=0.84, T_2=0.92$) to $0.3669 \pm 0.0313$ (at $0.60/0.40$, $T_1=0.88, T_2=0.94$), with $(0.50, 0.50)$ achieving $0.3530 \pm 0.0917$ ($T_1=0.90, T_2=0.95$) and $(0.70, 0.30)$ achieving $0.3467 \pm 0.0790$ ($T_1=0.86, T_2=0.93$). On GCN, mean PR-AUC ranged between $0.2549 \pm 0.0442$ and $0.2849 \pm 0.0513$. Note that in the sensitivity study, separate model checkpoints were trained with extended validation early stopping (up to 100 epochs) rather than the fixed 30-epoch training schedule used in the primary Table II benchmark. Because percentile thresholds recalibrate to P40 and P70 of each configuration's training score distribution, the test hop routing distribution remains invariant (25.58\% 1-hop, 31.96\% 2-hop, 42.46\% 3-hop)\footnote{The test-set hop routing distribution in sensitivity runs (25.58\% / 31.96\% / 42.46\%) differs slightly from the primary benchmark split (25.61\% / 31.96\% / 42.43\%) due to recalibrated training-set percentile thresholds.}.
 
 \subsection{Full-Graph GCN Audit}
-Re-evaluating Full-Graph GCN across 5 seeds under strict causal snapshot batching with validation early stopping yields mean PR-AUC = $\mathbf{0.2936 \pm 0.0153}$ ($\text{ddof}=1$), resolving the obsolete $0.1453$ score from earlier unvalidated scripts.
+Evaluating Full-Graph GCN across 5 seeds under strict causal snapshot batching with validation early stopping yields mean PR-AUC = $\mathbf{0.2936 \pm 0.0153}$ ($\text{ddof}=1$).
 
 \subsection{Cross-Dataset Validation (YelpChi)}
-Initial external validation on the YelpChi review graph benchmark (45,954 nodes) is summarized in Table~\ref{tab:yelpchi}. ACE achieves competitive performance ($0.1058$ PR-AUC) matching Fixed-1 ($0.1042$) and Fixed-3 ($0.1000$).
+Initial external validation on the YelpChi review graph benchmark (45,954 nodes) is summarized in Table~\ref{tab:yelpchi}. Results demonstrate near chance-level performance across all strategies (ACE PR-AUC $= 0.1058$ vs. random classifier base rate $= 0.145$); these results are reported for completeness and are not used to support primary conclusions. Additionally, YelpChi lacks temporal transaction ordering.
 
 \begin{table}[htbp]
-\caption{Initial External Validation on YelpChi Benchmark}
+\caption{Initial External Validation on YelpChi Benchmark (Positive Fraud Base Rate = $0.145$)}
 \label{tab:yelpchi}
 \centering
 \resizebox{\linewidth}{!}{%
@@ -384,26 +378,26 @@ MLP & Features-Only & 0.0975 & 0.5210 \\
 
 \section{Discussion \& Limitations}
 
-\subsection{Systems Efficiency vs. Universal Accuracy}
-ACE demonstrates that transaction-level context-depth routing is a viable systems-level strategy for reducing graph-context processing while retaining competitive predictive performance. Crucially, ACE should be positioned as an efficiency-oriented context-routing strategy rather than an accuracy-maximizing GNN architecture.
+\subsection{Systems Efficiency vs. Model Accuracy}
+ACE demonstrates that dynamic context-depth selection is a practical systems mechanism for reducing neighborhood processing while maintaining predictive accuracy. ACE serves as a context-reduction optimization for production pipelines rather than an accuracy-enhancing graph architecture.
 
 \subsection{Threats to Validity \& Operational Limitations}
 \begin{itemize}
     \item \textbf{Single Primary Dataset:} Evaluation centers primarily on Elliptic Bitcoin transactions.
-    \item \textbf{Statistical Power:} $N=5$ seeds provides standard evaluation but limited statistical power.
-    \item \textbf{Heuristic vs. Stochastic Routing:} Structural deficits do not outperform matched stochastic hop selection.
-    \item \textbf{Tabular Signal Strength:} Strong MLP performance demonstrates feature dominance on this benchmark.
+    \item \textbf{Statistical Power:} $N=5$ seeds provides standard evaluation but limited statistical power; no exploratory test survives multiple testing correction.
+    \item \textbf{Heuristic vs. Stochastic Routing:} Structural deficits do not outperform matched stochastic hop selection; Random-Matched dominates ACE on GraphSAGE across PR-AUC, latency, and context size.
+    \item \textbf{Tabular Signal Strength:} All GNN backbones are statistically indistinguishable on PR-AUC from an edge-free tabular MLP, demonstrating entity feature dominance.
+    \item \textbf{Latency Measurement Noise:} Per-transaction latency variance is large relative to mean strategy gaps, making measured latency gains indicative rather than statistically confirmed.
 \end{itemize}
 
 \section{Conclusion}
-This study delivers an empirical audit of Adaptive Context Expansion for temporal GNN fraud detection. Our findings demonstrate that:
+This study provides an empirical evaluation of Adaptive Context Expansion for temporal GNN fraud detection. Our findings show that:
 \begin{enumerate}
-    \item ACE reduces average graph context size by approximately 18.2\% relative to Fixed-3-Hop expansion (8.25 vs. 10.08 nodes).
-    \item ACE maintains competitive predictive performance, matching Fixed-3-Hop PR-AUC on GraphSAGE ($0.3977 \pm 0.0543$ vs. $0.4070 \pm 0.1030$, non-significant).
-    \item ACE provides measured cold-start $B=1$ streaming latency reductions for GraphSAGE (22.5\%) and GCN (34.8\%) under uncached evaluation.
-    \item ACE is not a universal accuracy improvement over all routing policies.
-    \item Random-Matched routing achieves higher PR-AUC ($0.4380 \pm 0.0409$) on GraphSAGE, suggesting that the observed efficiency benefits are driven substantially by reduced context depth rather than by superior topological discrimination.
-    \item An edge-free tabular MLP achieves competitive performance ($0.3831 \pm 0.0782$ PR-AUC), demonstrating that entity features provide a substantial portion of the predictive signal.
+    \item Reducing context depth cuts computational cost with no statistically significant accuracy loss versus Fixed-3-Hop expansion (GraphSAGE PR-AUC: $0.3977 \pm 0.0543$ vs. $0.4070 \pm 0.1030$, non-significant), reducing average context size by 18.2\% (8.25 vs. 10.08 nodes) and cross-seed PR-AUC standard deviation by 47.3\%.
+    \item ACE provides measured cold-start $B=1$ streaming latency reductions for GraphSAGE (22.5\%) and a measured 34.8\% on GCN under single-run, high-variance streaming evaluation.
+    \item The structural complexity score does not outperform random hop selection. On GraphSAGE, Random-Matched dominates ACE across PR-AUC ($0.4380 \pm 0.0409$), latency ($2.743\text{ ms}$), and average node count ($7.86$ nodes), while Fixed-1-Hop is cheaper still ($1.995\text{ ms}$).
+    \item All evaluated GNN backbones are statistically indistinguishable on PR-AUC from an edge-free tabular MLP ($0.3831 \pm 0.0782$), demonstrating that entity features carry the primary predictive signal.
+    \item No exploratory statistical test survives multiple testing correction (all Holm-adjusted $p \ge 0.1565$).
     \item Consequently, ACE is best positioned as an applied systems-level efficiency optimization for GNN pipelines rather than an accuracy-maximizing neural model.
     \item Broader datasets and larger seed samples are required to establish further generalization.
 \end{enumerate}
@@ -419,11 +413,11 @@ This study delivers an empirical audit of Adaptive Context Expansion for tempora
 \bibitem{yan2025} H. Yan et al., ``Selective-Hop Graph Neural Networks for semi-supervised node classification,'' \textit{Neurocomputing}, 2025.
 \bibitem{gao2025} H. Gao et al., ``Adaptive receptive field graph neural networks,'' \textit{Neural Networks}, 2025.
 \bibitem{zeng2020} H. Zeng et al., ``GraphSAINT: Graph sampling based inductive learning method,'' in \textit{Proc. ICLR}, 2020.
-\bibitem{dou2020} Y. Dou et al., ``Enhancing graph neural network-based fraud detection via locally homophilous edges (CARE-GNN),'' in \textit{Proc. CIKM}, 2020.
+\bibitem{dou2020} Y. Dou et al., ``Enhancing graph neural network-based fraud detectors against camouflaged fraudsters (CARE-GNN),'' in \textit{Proc. ACM CIKM}, 2020.
 \bibitem{liu2021} Y. Liu et al., ``Pick and choose: A GNN-based imbalanced learning approach for fraud detection (PC-GNN),'' in \textit{Proc. WWW}, 2021.
 \bibitem{chiang2019} W. Chiang et al., ``Cluster-GCN: An efficient algorithm for training deep and large graph convolutional networks,'' in \textit{Proc. ACM SIGKDD}, 2019.
-\bibitem{liu2020} Z. Liu et al., ``Handling inconsistency in graph-based fraud detection (GraphConsis),'' in \textit{Proc. WSDM}, 2020.
-\bibitem{tang2022} X. Tang et al., ``DGraph-FIN: A dynamic financial graph benchmark for fraud detection,'' in \textit{Proc. NeurIPS Datasets and Benchmarks Track}, 2022.
+\bibitem{liu2020} Z. Liu et al., ``Alleviating the inconsistency problem of applying graph neural network to fraud detection (GraphConsis),'' in \textit{Proc. ACM SIGIR}, 2020.
+\bibitem{tang2022} X. Tang et al., ``DGraph: A large-scale financial dataset for graph anomaly detection,'' in \textit{Proc. NeurIPS Datasets and Benchmarks Track}, 2022.
 \bibitem{wang2021} D. Wang et al., ``A review on graph neural networks for financial fraud detection,'' \textit{IEEE Trans. Knowl. Data Eng.}, 2021.
 \end{thebibliography}
 
