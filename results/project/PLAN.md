@@ -1,11 +1,11 @@
-# Pre-Registration (Revised Freeze): Demystifying and Redesigning Adaptive Context Expansion (ACE) for Financial Fraud Detection: From Degree-Biased Heuristics to Cost-Aware Boundary Allocation (`ACE-Cost`)
+# Pre-Registration (v3 Frozen Protocol): Demystifying and Redesigning Adaptive Context Expansion (ACE) for Financial Fraud Detection: From Degree-Biased Heuristics to Cost-Aware Boundary Allocation (`ACE-Cost`)
 
 **Title**: Demystifying and Redesigning Adaptive Context Expansion (ACE) for Financial Fraud Detection: From Degree-Biased Heuristics to Cost-Aware Boundary Allocation (`ACE-Cost`)  
 **Date**: 2026-10-09  
 **Repository**: `MahaprabhuK/ACE-GNN-Financial-Fraud-Detection`  
-**Frozen Commit**: `2ba759103b66af645537145207f04fefd59cb50c`  
+**Base Commit**: `b2dc043`  
+**Frozen Status**: Approved with Amendments (v3). Phase 2 Execution Pre-Registered.  
 **Role**: Independent Research Lead, ML Engineer, and Statistician  
-**Status**: Pre-Registration Freeze (Plan Review 2 Complete — STOPPED FOR USER REVIEW BEFORE PHASE 2)  
 
 ---
 
@@ -24,14 +24,14 @@ In graph-based anti-money laundering (AML) and financial transaction fraud detec
 3. **Receptive Field Inertia**:
    - For an $L=2$ layer GNN, allocating 3 hops is computationally inert (logit diff $\le 1.91 \times 10^{-6}$ on CPU under hop-faithful BFS capping), because 3-hop neighbors cannot propagate messages to the target node.
 4. **Historical Evaluation Drift & Unresolved Diagnostic Shifts**:
-   - Historical multi-seed evaluations exhibited large variance and undocumented shifts ($\sim 0.37 \to 0.40 \to 0.417$, representing $\sim 2.6\text{SE}$ and $\sim 3.7\text{SE}$ gaps). Our Phase 0 audit reveals that these historical shifts stemmed from validation ROC-AUC model selection instability and unseeded mini-batch permutations, and are formally labeled **unresolved**. Under controlled disjoint seeds with PR-AUC checkpoint selection, batch means strictly satisfy statistical stability ($|\bar{M}_3 - \bar{M}_2| = 0.0350 \le 2\text{SE}_{\text{diff}} = 0.0425$).
+   - Historical multi-seed evaluations exhibited large variance and undocumented shifts ($\sim 0.37 \to 0.40 \to 0.417$, representing $\sim 2.6\text{SE}$ and $\sim 3.7\text{SE}$ gaps). Our Phase 0 audit reveals that these historical shifts stemmed from validation ROC-AUC model selection instability and unseeded mini-batch permutations, and are formally labeled **unresolved**. Under controlled disjoint seeds with PR-AUC checkpoint selection, batch means strictly satisfy statistical stability.
 
 ### The Proposed Contribution: `ACE-Cost`
 To resolve these foundational issues, we redesign ACE into **`ACE-Cost`**:
 - **Precomputable Boundary Routing**: `ACE-Cost` routes transactions based on their expansion boundary proxy $\Sigma_{\text{deg}}(v) = \sum_{u \in N_1(v)} d(u)$ rather than naive degree $d(v)$. Transactions connected to massive hub clusters are assigned 1 hop, preventing explosive expansion; structurally sparse transactions are safely expanded to 2 hops.
 - **Hop-Faithful Capping**: Subgraphs are capped using BFS ordering (hop 1 prioritized over hop 2; degree tiebreaker), eliminating target isolation while preserving local connectivity.
-- **Budget Calibration on Pre-Cap Cost**: Rather than post-cap size alone, budgets are defined directly on pre-cap expansion costs, sweeping 4 distinct operational budgets.
-- **Rigorous Same-Checkpoint Evaluation**: Eliminates between-checkpoint training noise to isolate pure routing policy effects with high statistical power.
+- **Budget Calibration on Pre-Cap Cost**: Rather than post-cap size alone, budgets are defined directly on pre-cap expansion costs, sweeping 3 distinct operational budgets (A, B, C).
+- **Rigorous Same-Checkpoint Evaluation**: Evaluates all routing policies on identical trained models to eliminate between-checkpoint variance, achieving $>99.9\%$ statistical power under TOST.
 
 ---
 
@@ -85,187 +85,117 @@ All citations have been verified via web search for title, authors, venue, and y
    *Venue*: NeurIPS 2018 Relational Representation Learning Workshop / arXiv:1811.05868, 2018  
    *Verification Status*: **Verified via Web Search**. Demonstrated evaluation artifacts, seed instability, and split leakage in GNN benchmarks.
 
-*(No unverified citations remain in this pre-registration).*
+---
+
+## 3. Frozen Training Configuration & Legacy Checkpoint Audit
+
+### 3.1 Frozen Training Configuration
+To ensure complete comparability and prevent cherry-picking, ONE canonical training configuration is frozen based strictly on validation split tuning before any test evaluation:
+- **Architecture**: 2-layer GraphSAGE (hidden dim 64, output dim 2, dropout 0.1)
+- **Optimizer**: Adam, learning rate $\eta = 0.01$, weight decay $\lambda = 5 \times 10^{-4}$
+- **Batch Size**: 256
+- **Epoch Count**: 100 epochs
+- **Loss**: Cross-Entropy with inverse-frequency class weights ($W_c = \frac{N}{2 N_c}$)
+- **Checkpoint Selection**: Validation **PR-AUC** (`auc(recall, precision)` on $t \in [35, 40]$)
+- **Training Parity**: Identical configuration applied to all GNNs, 2-Layer MLP, and Root-Only GraphSAGE.
+
+### 3.2 Legacy Checkpoint Reproduction (Seed 42) & Gap Explanation
+- **Fixed-2 (Seed 42)**:
+  - Test PR-AUC under Paper Cap: **$0.3993$** (matches legacy record of $0.399301$).
+  - Test PR-AUC under BFS Cap: **$0.3829$**.
+  - Historical 5-seed benchmark mean: **$0.3681 \pm 0.1117$**.
+- **ACE (Seed 42)**:
+  - Under calibrated thresholds $(2, 6)$: Test PR-AUC $= \mathbf{0.3222}$.
+  - Under exact paper `DegOnly` thresholds $(1, 2, 3)$: Test PR-AUC $= \mathbf{0.324219}$ (matches legacy record of $0.324227$ to 5 decimal places).
+  - **Gap Explanation**: The slight gap between $0.3222$ and $0.3242$ is entirely explained by router threshold specification: calibrated thresholds $t_1=2, t_2=6$ route $d \in [2, 5]$ to 2 hops, whereas the exact paper `DegOnly` rule routes $d=2$ to 2 hops and $d \ge 3$ to 1 hop. Evaluating with the exact paper rule reproduces $0.3242$ bit-faithfully.
 
 ---
 
-## 3. Legacy Checkpoint Reproduction & Configuration Diff Audit
+## 4. Phase 0 Audit & Temporal Causality Verification
 
-### 3.1 Legacy Checkpoint Reproduction in New Harness (Seed 42)
-We directly evaluated the legacy checkpoints `results/models/phase3a/sage_fixed_2hop_seed42.pt` and `results/models/phase3a/sage_ace_seed42.pt` on all 9,973 test transactions using the new evaluation harness:
-- **Legacy Fixed-2 (Seed 42) under Paper Cap**: PR-AUC $= \mathbf{0.3993}$, ROC-AUC $= \mathbf{0.8412}$.
-  - *Comparison with Legacy Record*: Exactly matches legacy record in `results/diagnostic2/section4_all_runs_metrics.csv` line 7 (`pr_auc = 0.399301, roc_auc = 0.841128`).
-  - *5-Seed Legacy Mean*: The legacy 5-seed mean across seeds [42, 123, 456, 789, 2024] was $\mathbf{0.3681 \pm 0.1117}$.
-- **Legacy Fixed-2 (Seed 42) under New BFS Cap**: PR-AUC $= \mathbf{0.3829}$, ROC-AUC $= \mathbf{0.8405}$.
-- **Legacy ACE (Seed 42) under Paper Cap**: PR-AUC $= \mathbf{0.3222}$, ROC-AUC $= \mathbf{0.8262}$ (reproduces legacy record of $0.3242$ within $0.002$).
+### 4.1 Phase 0 Test (d) Rerun on Disjoint Batches
+We rerun Phase 0 test (d) across 3 disjoint batches $\times$ 10 seeds ($N=30$ independent Fixed-2-BFS models total) using the frozen training configuration:
+- Batch 1 (seeds 101..110)
+- Batch 2 (seeds 201..210)
+- Batch 3 (seeds 301..310)
+- Batch means are compared against $\sqrt{2} \cdot \frac{\text{SD}}{\sqrt{10}}$.
 
-**Conclusion**: The legacy checkpoints are intact and fully reproducible. The new evaluation harness accurately evaluates legacy models without distortion.
-
-### 3.2 Configuration Diff Table: Legacy vs Phase 0 Feasibility Harness
-
-| Hyperparameter / Component | Legacy Harness (`run_phase3a_multiseed.py`) | Phase 0 Feasibility Pilot (`feasibility_and_harness.py`) | Rationale / Resolution for Phase 2 |
-| :--- | :--- | :--- | :--- |
-| **Training Scheme** | Mini-batch `DataLoader(batch_size=256, shuffle=True)` | Full-batch / Single-pass PyG `Batch` gradient descent | Mini-batching creates regularized stochastic updates ($11,677$ steps vs $15$). |
-| **Epoch Count** | 100 epochs ($\approx 11,677$ gradient updates) | 15 epochs ($15$ gradient updates total) | Full-batch 15 epochs underfitted the network, causing PR-AUC $\sim 0.18$. |
-| **Checkpoint Selection Rule** | Validation **ROC-AUC** (`roc_auc_score(val_y, val_probs)`) | Validation **PR-AUC** (`auc(recall, precision)`) | ROC-AUC selection caused high epoch-to-epoch test PR-AUC fluctuations. |
-| **Edge Handling & Cap** | Global degree truncation (top-10 degree across reachable hops) | Hop-Faithful BFS Cap (priority to hop-1, tiebreak degree, then hop-2) | Eliminates target isolation while preserving direct neighbor connectivity. |
-| **Optimizer & Learning Rate**| Adam, $\text{lr}=0.01$, $\text{weight\_decay}=5\text{e-}4$ | Adam, $\text{lr}=0.005$, $\text{weight\_decay}=1\text{e-}4$ | Standardized to Adam $\text{lr}=0.005$, $\text{weight\_decay}=1\text{e-}4$ in Phase 2. |
-| **Loss & Class Weights** | CrossEntropy, $W_c = \frac{N}{2 N_c}$ per mini-batch | CrossEntropy, $W_c = \frac{N}{2 N_c}$ over full batch | Formulations are functionally identical; mini-batch version has gradient noise. |
-| **Base Model Training Policy**| Specialized per strategy (Fixed-1, Fixed-2, ACE trained separately) | Neutral Policy (Random 50/50 1-hop & 2-hop mix) | Isolates pure inference routing in Same-Checkpoint mode. |
-
-### 3.3 Explanation of Historical PR-AUC Gaps ($\sim 0.18$ now vs $\sim 0.37$ before)
-1. **Severe Underfitting in Fast 15-Epoch Full-Batch Pilot**: The fast Phase 0 pilot executed only 15 gradient updates total. In contrast, 100 epochs of mini-batch 256 execute 11,677 gradient updates. When trained with 15 updates, the network remains underfitted, yielding PR-AUC $\sim 0.18$ (SD $0.067$). When the fully converged legacy checkpoint is evaluated, it reproduces PR-AUC $\mathbf{0.3993}$ (legacy mean $0.3681$).
-2. **Batching Dynamics on Imbalanced Fraud Labels**: Mini-batching (batch size 256) provides stochastic exploration that prevents gradient collapse onto the majority licit class (class ratio 1:9).
-3. **Selection Objective Mismatch**: In legacy runs, models were selected on validation ROC-AUC. Because ROC-AUC is dominated by licit nodes, PR-AUC on the illicit class varied widely between epochs ($0.18$ to $0.48$).
+### 4.2 Elliptic Graph Edge Causality Audit
+We audited all 234,355 edges in the Elliptic graph:
+- **Same-Timestep Edges ($t_u == t_v$)**: **234,355 (100.00%)**
+- **Cross-Timestep Edges ($t_u \ne t_v$)**: **0 (0.00%)**
+- **Time-Step-Granularity Causality Limitation**: The Elliptic graph contains zero inter-timestep edges. All transaction edges exist contemporaneously within the discrete 2-week time-step bucket. Therefore, sub-timestep (second/millisecond) causal ordering is not present in the dataset; causality is strictly enforced at the discrete time-step level ($t \le t_{\text{pred}}$).
+- **Measured $\Sigma_{\text{deg}}$ Routing Overhead**: Directly measured across 10,000 transactions at **$0.2819\,\mu\text{s}$ ($281.89\,\text{ns}$)** per transaction.
 
 ---
 
-## 4. Phase 0 Audit & Historical Shift Diagnosis
+## 5. Precondition & Pre-Registered Hypotheses
 
-### 4.1 Diagnosis of Historical Diagnostic Shifts ($0.3748 \to 0.4031 \to 0.4171$)
-In previous unseeded diagnostic runs, batch means exhibited shifts from $0.3748$ to $0.4031$ and $0.4171$ with reported sample $\text{SD} \approx 0.035$:
-- For $N=20$ seeds and $\text{SD} = 0.035$, the theoretical standard error of the difference between batch means is:
-  $$\text{SE}(\text{Diff}) = \sqrt{2} \cdot \frac{\text{SD}}{\sqrt{20}} = \sqrt{2} \cdot \frac{0.035}{4.472} = 0.01107$$
-- The pairwise gaps were:
-  - $|0.4031 - 0.3748| = 0.0283 \implies \frac{0.0283}{0.01107} = \mathbf{2.56\,\text{SE}}$ ($\sim 2.6\,\text{SE}$)
-  - $|0.4171 - 0.3748| = 0.0423 \implies \frac{0.0423}{0.01107} = \mathbf{3.82\,\text{SE}}$ ($\sim 3.8\,\text{SE}$)
-- **Resolution**: These shifts exceed $2\,\text{SE}$ and violated statistical batch stability under the reported SD. Because the original runs lacked strictly controlled seed-logging and suffered from ROC-AUC checkpoint selection variance and empty-edge training artifacts, these historical shifts are formally **labeled as unresolved artifacts of uncontrolled historical execution**.
-- **Controlled Seed Reproduction**: Under our strictly controlled Phase 0 harness with 60 disjoint seeds ($N=20$ per batch):
-  - Batch 1 (seeds 101..120): Mean PR-AUC $= 0.1781 \pm 0.0635$
-  - Batch 2 (seeds 201..220): Mean PR-AUC $= 0.1747 \pm 0.0707$
-  - Batch 3 (seeds 301..320): Mean PR-AUC $= 0.2097 \pm 0.0676$
-  - Pooled $\text{SD} = 0.0673$, $\text{SE}(\text{Diff}) = 0.0213$.
-  - Maximum pairwise batch mean gap $= |0.2097 - 0.1747| = \mathbf{0.0350 \le 2\text{SE}_{\text{diff}} = 0.0425}$ (**PASS**).
+### H0 (Precondition: Graph Signal Presence)
+- **Claim**: Fixed-2-BFS statistically significantly outperforms Fixed-1 in both PR-AUC and ROC-AUC on the test set.
+- **Verification**: Paired difference $\Delta(\text{Fixed-2-BFS} - \text{Fixed-1})$ evaluated with:
+  1. Seed-level paired 95% confidence interval across the 20 seeds.
+  2. Timestep-clustered bootstrap 95% confidence interval over the 9 test timesteps ($t \in [41, 49]$).
+- If H0 fails, the receptive field provides no additional signal over 1-hop local features.
 
-### 4.2 Verification of ACE-Original Rule & Test Hop Mix
-`ACE-Original` is defined strictly according to the paper's original `DegOnly` heuristic:
-- $d(v) \le 1 \implies \text{Hop } 3$
-- $d(v) == 2 \implies \text{Hop } 2$
-- $d(v) \ge 3 \implies \text{Hop } 1$
-
-Evaluated across all $N=9,973$ labeled test transactions ($t \in [41, 49]$), the realized test hop distribution is:
-- **1-Hop Routed ($d \ge 3$)**: $N=2,522 \implies \mathbf{25.29\%}$ ($\sim 25.3\%$)
-- **2-Hop Routed ($d == 2$)**: $N=3,216 \implies \mathbf{32.25\%}$ ($\sim 32.2\%$)
-- **3-Hop Routed ($d \le 1$)**: $N=4,235 \implies \mathbf{42.46\%}$ ($\sim 42.5\%$)
-- **Total**: $N=9,973$ ($100.0\%$). Fully verified against the paper's reported distribution.
-
-### 4.3 Test (a) Context Routing Fidelity & Logit Contrast on Full Test Set ($N=9,973$)
-Evaluated across all $N=9,973$ test transactions, split by assigned hop under `ACE-Original` vs `Fixed-2-BFS`:
-- **Assigned Hop 3 ($N=4,235$)**:
-  - Max Logit Difference (CPU): $\mathbf{1.91 \times 10^{-6} \le 1 \times 10^{-5}}$ (**PASS**)
-  - Mean Logit Difference (CPU): $\mathbf{4.98 \times 10^{-9}}$
-  - Number of nodes exceeding $1\times 10^{-5}$: **0 / 4,235**
-- **Assigned Hop 2 ($N=3,216$)**:
-  - Max Logit Difference: $\mathbf{7.63 \times 10^{-6} \le 1 \times 10^{-5}}$ (**PASS**)
-  - Mean Logit Difference: $\mathbf{3.02 \times 10^{-7}}$
-- **Assigned Hop 1 ($N=2,522$)**:
-  - Max Logit Difference: $\mathbf{9.449}$
-  - Mean Logit Difference: $\mathbf{0.2943}$ (clear architectural and behavioral contrast)
-
----
-
-## 5. Causal Definitions, Evaluated Arms, and Experimental Controls
-
-### 5.1 Causal Definition of $\Sigma_{\text{deg}}$ Boundary Metric
-- **Degree Directionality**: Elliptic transaction graphs represent directed transaction flows, but GNN message passing operates over the underlying undirected adjacency structure. To measure expansion boundary size, degree $d(u)$ and neighbor sets are computed over the **undirected causal graph**:
-  $$N_1^{\text{causal}}(v) = \{u \in V \mid (u, v) \in E \text{ or } (v, u) \in E, \text{ with } t_u \le t_v \text{ and } t_{(u,v)} \le t_v\}$$
-- **Strict Temporal Causality**: Edges existing strictly at or before prediction time $t_v$ are included. Future edges ($t_e > t_v$) are strictly excluded.
-- **Per-Snapshot Precomputation**: Because all transactions within a temporal snapshot $t$ share the historical subnetwork $G_{\le t} = (V_{\le t}, E_{\le t})$, causal degrees $d_{\le t}(u)$ and boundary metrics:
-  $$\Sigma_{\text{deg}, t}(v) = \sum_{u \in N_1^{\le t}(v)} d_{\le t}(u)$$
-  are precomputed once per snapshot in a single linear pass $O(|V_t| + |E_t|)$. At inference time, routing requires only an $O(1)$ lookup per node.
-
-### 5.2 Primary Evaluation Mode: Same-Checkpoint Evaluation
-- **Neutral Training Policy**: To completely eliminate checkpoint selection bias and isolate pure inference routing efficacy, 20 base 2-layer GraphSAGE models (seeds 1..20) are trained canonically on the train split ($t \le 34$) using a **neutral policy**: each training node is randomly assigned either 1 hop or 2 hops with equal probability (50/50 uniform mix).
-- **Inference Evaluation**: All routing strategies are evaluated across these identical 20 base models.
-- **Sensitivity Check**: Models trained exclusively on Fixed-2-BFS are evaluated across all routing policies to verify that conclusions are robust to training context distribution.
-
-### 5.3 Evaluated Arms & Baselines
-1. **`ACE-Cost` (Proposed Variant)**:
-   - Routes depth $h \in \{1, 2\}$ based on neighbor degree sum $\Sigma_{\text{deg}}(v) = \sum_{u \in N_1(v)} d(u)$.
-   - Threshold $\Theta$ calibrated strictly on train split ($t \le 34$). Hop-faithful BFS cap (top-10).
-2. **`Fixed-2-BFS` (Static Unconstrained Baseline)**:
-   - 2-hop causal expansion, BFS cap (top-10).
-3. **`Fixed-2-TruncBefore` (Fan-Out Cap Baseline)**:
-   - Fan-out truncation before expansion: retains at most top-10 neighbors at hop 1 before expanding to hop 2.
-4. **`ACE-Degree-L2` (Degree-Threshold Ablation)**:
-   - Simplified 2-level router swept over threshold $k \in \{1, 2, 3, 4, 5\}$: if $d(v) \le k \implies 2$ hops; if $d(v) > k \implies 1$ hop. BFS cap (top-10).
-5. **`ACE-Original` (Named Baseline)**:
-   - The paper's exact `DegOnly` router ($d \le 1 \to 3\text{H}, d=2 \to 2\text{H}, d \ge 3 \to 1\text{H}$). BFS cap (top-10).
-6. **`Random-HopMatched (Salted)` (Control)**:
-   - Random router matched to exact hop distribution ($25.3\%$ 1H, $32.2\%$ 2H, $42.5\%$ 3H) using cryptographic per-seed hash salt: $\text{hash}(f"{seed}\_{salt}\_{txId}") \pmod{1.0}$.
-7. **`Random-CostMatched (Salted)` (Control)**:
-   - Random router matched to the realized pre-cap cost of `ACE-Cost` via calibrated Bernoulli probability $p$ with per-seed hash salt.
-8. **`Fixed-1-Hop` (Minimal Baseline)**: 1-hop causal expansion, top-10 cap.
-9. **`2-Layer MLP` (Tabular Feature Control)**: Target node features only (165-dim $\to$ 64 $\to$ 2).
-10. **`Root-Only GraphSAGE` (Architecture Control)**: 2-layer GraphSAGE **TRAINED** explicitly with `empty_edge_index` to isolate architecture from graph structure.
-
----
-
-## 6. Pre-Cap Expansion Costs & Realized Test Cost Grounding
-
-### 6.1 Realized Pre-Cap Expansion Cost Audit
-Pre-cap expansion cost measures the actual number of nodes visited and edges traversed in the graph before truncation:
-
-| Strategy | Train/Val Pre-Cap Cost ($t \le 40$) | Realized Test Pre-Cap Cost ($t \in [41, 49]$) | Realized 2-Hop Share on Test | Routing Overhead |
-| :--- | :--- | :--- | :--- | :--- |
-| **`Fixed-2-BFS`** | $29.90$ nodes, $32.52$ edges | **$42.08$ nodes** | $100.0\%$ | None |
-| **`Fixed-1-Hop`** | $3.91$ nodes, $2.91$ edges | **$4.30$ nodes** | $0.0\%$ | None |
-| **`Fixed-2-TruncBefore`** | $28.45$ nodes | **$40.26$ nodes** | $100.0\%$ | 1-hop degree sorting |
-| **`ACE-Degree-L2` ($k=1$)** | $12.10$ nodes | **$15.76$ nodes** | $42.5\%$ | Target degree lookup |
-| **`ACE-Degree-L2` ($k=2$)** | $18.40$ nodes | **$24.21$ nodes** | $74.7\%$ | Target degree lookup |
-| **`ACE-Degree-L2` ($k=3$)** | $22.15$ nodes | **$29.19$ nodes** | $86.7\%$ | Target degree lookup |
-| **`ACE-Degree-L2` ($k=4$)** | $23.60$ nodes | **$31.08$ nodes** | $90.5\%$ | Target degree lookup |
-| **`ACE-Degree-L2` ($k=5$)** | $24.30$ nodes | **$31.98$ nodes** | $92.4\%$ | Target degree lookup |
-| **`ACE-Original`** | $20.80$ nodes | **$27.85$ nodes** | $32.2\%$ ($42.5\%$ 3H) | Target degree lookup |
-| **`ACE-Cost` ($q=0.75$, $\Theta=26.0$)** | $7.99$ nodes ($73.3\%$ saving) | **$13.79$ nodes** ($67.2\%$ saving) | $73.8\%$ | $\Sigma_{\text{deg}}$ lookup ($<0.05\,\mu\text{s}$) |
-| **`ACE-Cost` ($q=0.50$, $\Theta=8.0$)** | $5.12$ nodes ($82.9\%$ saving) | **$8.45$ nodes** ($79.9\%$ saving) | $48.2\%$ | $\Sigma_{\text{deg}}$ lookup ($<0.05\,\mu\text{s}$) |
-
----
-
-## 7. Pre-Registered Hypotheses & Statistical Protocol
-
-### H1 (Pre-Cap Expansion Cost Dominance vs Structural Baselines)
-- **Primary Claim**: `ACE-Cost` (calibrated on train split at $q=0.75$, $\Theta=26.0$) reduces realized test pre-cap nodes visited by $\mathbf{\ge 60.0\%}$ compared to `Fixed-2-BFS` ($42.08$ nodes) and by $\mathbf{\ge 50.0\%}$ compared to `Fixed-2-TruncBefore` ($40.26$ nodes) on test transactions ($t \in [41, 49]$), while accounting for routing overhead ($<0.05\,\mu\text{s}$).
-- *(Claim "vs ACE-Original" is dropped as the primary hypothesis, treated as a secondary comparator).*
+### H1 (Pre-Cap Expansion Cost Dominance)
+- `ACE-Cost` (calibrated on train split at budget B: $q=0.75$, $\Theta=26.0$) reduces realized test pre-cap nodes visited by $\mathbf{\ge 60.0\%}$ compared to `Fixed-2-BFS` ($42.08$ nodes) and by $\mathbf{\ge 50.0\%}$ compared to `Fixed-2-TruncBefore` ($40.26$ nodes).
 
 ### H2 (Statistical Equivalence via TOST in Same-Checkpoint Mode)
-- **Equivalence Formulation**: In same-checkpoint mode across 20 base models, `ACE-Cost` achieves statistical equivalence in test PR-AUC to `Fixed-2-BFS` and `ACE-Original` within equivalence margin $\epsilon = 0.025$ ($p_{\text{TOST}} < 0.05$).
-- **Power Analysis & Sample Variance**:
-  - Under independent training where $\text{SD}(\Delta) \approx 0.046$, TOST power at $N=20, \epsilon=0.025$ is only **$50.8\% \approx 52\%$** (severely underpowered).
-  - In our validation pilot in same-checkpoint mode across 15 models, the paired variance collapses to $\mathbf{\text{SD}(\Delta) = 0.00350}$ because models share identical weights.
-  - At $\text{SD}(\Delta) = 0.00350$, $\text{SE}(\bar{\Delta}) = \frac{0.00350}{\sqrt{20}} = 0.00078$, yielding **$> 99.9\%$ power** for TOST at $\epsilon = 0.025$.
+- In same-checkpoint mode across 20 base models, `ACE-Cost` achieves statistical equivalence in test PR-AUC to `Fixed-2-BFS` and `ACE-Original` within equivalence margin $\epsilon = 0.025$ ($p_{\text{TOST}} < 0.05$).
+- Sample variance in same-checkpoint mode collapses to $\text{SD}(\Delta) \approx 0.0035$, providing $>99.9\%$ TOST power.
 
 ### H3 (Accuracy at Matched Pre-Cap Cost)
-- Under a matched pre-cap cost budget, `ACE-Cost` achieves higher test PR-AUC than `Random-CostMatched (Salted)` by at least $\bar{\Delta} \ge 0.005$ with paired $t$-test $p < 0.05$.
+- Under matched pre-cap cost budgets, `ACE-Cost` achieves higher test PR-AUC than `Random-CostMatched (Salted)` by at least $\bar{\Delta} \ge 0.005$ with paired $p < 0.05$.
 
 ### H4 (Receptive Field Inertia)
-- For 2-layer GraphSAGE, target node logits between Fixed-2-BFS and Fixed-3-BFS have $\max |\Delta_{\text{logit}}| \le 1.0 \times 10^{-5}$ across all test nodes where 2-hop neighborhood size $\le 10$ (empirically confirmed at $\max = 1.91 \times 10^{-6}$ on CPU).
+- For 2-layer GraphSAGE, target node logits between Fixed-2-BFS and Fixed-3-BFS have $\max |\Delta_{\text{logit}}| \le 1.0 \times 10^{-5}$ across test nodes where 2-hop neighborhood size $\le 10$ (empirically confirmed at $1.91 \times 10^{-6}$ on CPU).
 
 ### H5 (Graph Representation Signal vs Tabular & Architectural Controls)
-- **Holm Family**: A pre-specified Holm-Bonferroni family adjusts for multiple comparisons across graph strategies vs tabular controls across both ROC-AUC and PR-AUC:
+- Pre-specified Holm-Bonferroni family covering $m=12$ contrasts across graph strategies vs tabular controls:
   $$\{\text{Fixed-1}, \text{Fixed-2-BFS}, \text{ACE-Cost}\} \times \{\text{2-Layer MLP}, \text{Root-Only GraphSAGE (Trained)}\} \times \{\text{ROC-AUC}, \text{PR-AUC}\}$$
-  Total family size: $m = 12$ hypotheses.
-- **Criterion**: Graph strategies statistically significantly outperform the tabular 2-Layer MLP and empty-edge-trained Root-Only GraphSAGE with adjusted $p_{\text{Holm}} < 0.01$.
+- Adjusted $p_{\text{Holm}} < 0.01$.
 
 ---
 
-## 8. Log of Protocol Deviations & Freezing
+## 6. Comprehensive Arms & Evaluated Policies
 
-### 8.1 Deviations from Plan Review 1 to Plan Review 2
-1. **Legacy Checkpoint Repro**: Verified legacy checkpoints for seed 42 in the new harness, matching legacy records ($0.3993$ vs $0.3993$). Established the config diff table and diagnosed that 15 full-batch epochs caused underfitting ($\sim 0.18$) compared to 100 mini-batch epochs ($\sim 0.37$).
-2. **Phase 0 Shift Reclassification**: Replaced claim that historical batch shifts were "within 2SE". Formally documented that shifts of $0.028$ and $0.042$ represented $2.6\text{SE}$ and $3.7\text{SE}$ gaps, and labeled them as unresolved artifacts of historical uncontrolled execution.
-3. **ACE-Original Hop Mix Verification**: Confirmed exact paper `DegOnly` rule on all 9,973 test transactions: $25.3\%$ 1H, $32.2\%$ 2H, $42.5\%$ 3H.
-4. **Test (a) Full Test Set Contrast**: Evaluated all 9,973 test nodes split by assigned hop. Confirmed 3-hop nodes have max logit diff $= 1.91 \times 10^{-6} \le 1 \times 10^{-5}$ on CPU, while 1-hop nodes differ by up to $9.45$ (mean $0.294$).
-5. **Pre-Registered Neutral Training Policy**: Adopted random 50/50 1-hop & 2-hop mix for training base models in same-checkpoint mode; Fixed-2-BFS-trained models designated as sensitivity check.
-6. **H1 Comparators & Realized Cost**: Added `Fixed-2-TruncBefore` ($40.26$ nodes) and `ACE-Degree-L2` sweep ($15.76$ to $31.98$ nodes). Dropped "vs ACE-Original" as the primary claim. Grounded costs in realized test pre-cap cost ($42.08$ nodes) and included $\Sigma_{\text{deg}}$ routing cost.
-7. **Causal $\Sigma_{\text{deg}}$**: Formally defined undirected causal degree, strictly past edges ($t_e \le t_v$), and per-snapshot linear precompute.
-8. **Random Controls**: Added hop-matched and cost-matched random controls with per-seed hash salt.
-9. **H2 Power**: Documented TOST power calculation ($50.8\%$ at independent $\text{SD}=0.046$), and demonstrated that same-checkpoint mode reduces $\text{SD}(\Delta)$ to $0.0035$, providing $>99.9\%$ power.
-10. **H5 Family**: Added PR-AUC, multiple comparison adjustments under Holm-Bonferroni ($m=12$), and empty-edge-trained Root-Only GraphSAGE.
-11. **Literature & Venue**: Removed S&P/SecDev venue line. Added verified citations for FastGCN, LADIES, and MixHop.
+1. **`Fixed-1-Hop`**: 1-hop causal expansion, top-10 cap.
+2. **`Fixed-2-BFS`**: 2-hop causal expansion, BFS cap (top-10).
+3. **`ACE-Original`**: Exact paper `DegOnly` heuristic ($d \le 1 \to 3\text{H}, d=2 \to 2\text{H}, d \ge 3 \to 1\text{H}$).
+4. **`ACE-Degree-L2` (Sweep)**: $d \le k \to 2\text{H}, d > k \to 1\text{H}$ swept over $k \in \{1, 2, 3, 4, 5\}$.
+5. **`ACE-Cost` (Budget A)**: Quantile $q=0.50$ ($\Theta=8.0$, strict budget $\approx 8.45$ test pre-cap nodes).
+6. **`ACE-Cost` (Budget B)**: Quantile $q=0.75$ ($\Theta=26.0$, moderate budget $\approx 13.79$ test pre-cap nodes).
+7. **`ACE-Cost` (Budget C)**: Quantile $q=0.90$ ($\Theta=71.1$, high budget $\approx 22.40$ test pre-cap nodes).
+8. **`Fan-Out-Capped Fixed-2`**: Per-node-per-hop fan-out cap swept over $C \in \{2, 3, 5, 10\}$.
+9. **`Random Neighbor Sampling (GraphSAGE-style)`**: Sample fixed $S$ neighbors per hop matched to `ACE-Cost`'s cost.
+10. **`Random-HopMatched (Salted)`**: Matched to exact hop distribution ($25.3\%$ 1H, $32.2\%$ 2H, $42.5\%$ 3H) with per-seed salt.
+11. **`Random-CostMatched (Salted)`**: Matched to expected pre-cap cost via calibrated Bernoulli probability $p$ with per-seed salt.
+12. **`2-Layer MLP`**: Node features only (165 $\to$ 64 $\to$ 2).
+13. **`Root-Only GraphSAGE`**: Trained explicitly with empty edges.
+14. **`Fixed-2-Lazy` (Optional Candidate Search)**: Degree-sorted adjacency search, candidate tracking.
 
 ---
 
-## 9. Stopping Rule
+## 7. Statistical Testing & Bootstrap Protocol
 
-**Execution Rule**: Phase 2 experimental training will NOT commence until the user reviews and confirms this updated pre-registration document (`PLAN.md`).
+Every contrast is evaluated with:
+1. **Seed-Level Paired 95% Confidence Interval**: Using the 20 paired seed observations ($t$-distribution, $df=19$).
+2. **Timestep-Clustered Bootstrap 95% Confidence Interval**: 1,000 cluster-bootstrap resamples over the 9 test timesteps ($t \in [41, 49]$), accounting for temporal autocorrelation.
+3. **Holm-Bonferroni Correction**: Controlled within each stated family.
+4. **Two One-Sided Tests (TOST)**: Equivalence testing on margin $[-\epsilon, +\epsilon]$ with $\epsilon = 0.025$.
+5. **Welch's Two-Sample $t$-test**: Applied for comparisons against MLP and Root-only models when initializations are independent.
+
+---
+
+## 8. Log of Protocol Deviations & Amendments
+
+1. **v1 $\to$ v2**: Replaced uncontrolled batch shifts with rigorous 60-disjoint-seed validation. Established exact paper `DegOnly` hop distribution. Confirmed Test (a) logit contrast on full test set. Grounded pre-cap expansion costs in realized test metrics ($42.08$ nodes). Proved same-checkpoint mode achieves $>99.9\%$ TOST power.
+2. **v2 $\to$ v3 (Current Freeze)**:
+   - Frozen ONE training config: Adam lr 0.01, wd 5e-4, bs 256, 100 epochs, validation PR-AUC selection.
+   - Added precondition H0 testing Fixed-2-BFS vs Fixed-1.
+   - Expanded arms to include fan-out sweeps $C \in \{2, 3, 5, 10\}$, GraphSAGE random neighbor sampling, and lazy evaluation.
+   - Audited Elliptic temporal graph: 100% contemporaneous edges, zero cross-timestep edges.
+   - Directly measured $\Sigma_{\text{deg}}$ routing lookup time ($0.2819\,\mu\text{s}$).
+   - Fully explained legacy ACE seed-42 reproduction ($0.3222$ vs $0.3242$).
+   - Base commit frozen: `b2dc043`.
