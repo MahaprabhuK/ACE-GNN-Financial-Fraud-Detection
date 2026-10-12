@@ -42,7 +42,7 @@ graph, model, predict_fn = get_prediction_service()
 # HEADER
 # ============================================================
 
-theme.brand()
+# theme.brand() is drawn once by app.py (st.navigation entry point)
 
 theme.header(
     kicker="LIVE MONITOR",
@@ -85,12 +85,12 @@ fraud_bias = st.sidebar.slider(
 generate_button = st.sidebar.button(
     "⏵ Simulate incoming transactions",
     type="primary",
-    use_container_width=True,
+    width="stretch",
 )
 
 clear_button = st.sidebar.button(
     "⏹ Clear history",
-    use_container_width=True,
+    width="stretch",
 )
 
 if clear_button:

@@ -1,0 +1,327 @@
+\documentclass[conference,a4paper]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{array}
+
+% All experimental numbers below are generated from the result CSVs by
+% src/evaluation/run_v2_confirm_analysis.py. Do not edit them by hand.
+\input{generated/tables}
+
+\begin{document}
+
+\title{Escalate Only When Suspicious: Adaptive Context Escalation for Cost-Efficient GNN Fraud Detection}
+
+\author{
+{\footnotesize
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}cccc@{}}
+  \begin{tabular}[t]{c}
+    \textbf{Mahaprabhu K} \\
+    \textit{School of Computer Science} \\
+    \textit{and Engineering} \\
+    Vellore Institute of Technology \\
+    Vellore, Tamilnadu, India \\
+    {\scriptsize mahaprabhu.k2024@vitstudent.ac.in}
+  \end{tabular}
+  &
+  \begin{tabular}[t]{c}
+    \textbf{Priyanka M} \\
+    \textit{School of Computer Science} \\
+    \textit{and Engineering} \\
+    Vellore Institute of Technology \\
+    Vellore, Tamilnadu, India \\
+    {\scriptsize priyanka.m2024@vitstudent.ac.in}
+  \end{tabular}
+  &
+  \begin{tabular}[t]{c}
+    \textbf{Karthikeyan S} \\
+    \textit{School of Computer Science} \\
+    \textit{and Engineering} \\
+    Vellore Institute of Technology \\
+    Vellore, Tamilnadu, India \\
+    {\scriptsize karthikeyan.s2024@vitstudent.ac.in}
+  \end{tabular}
+  &
+  \begin{tabular}[t]{c}
+    \textbf{Berlin M A} \\
+    \textit{(Under the guidance of)} \\
+    \textit{School of Computer Science} \\
+    \textit{and Engineering} \\
+    Vellore Institute of Technology \\
+    Vellore, Tamilnadu, India \\
+    {\scriptsize berlin.ma@vit.ac.in}
+  \end{tabular}
+\end{tabular*}
+}
+}
+
+\maketitle
+
+\begin{abstract}
+Graph neural networks (GNNs) for transaction fraud detection usually extract a fixed $k$-hop neighbourhood for every transaction. On the Elliptic Bitcoin graph we find that, once a checkpointing defect is corrected, a node-only multilayer perceptron (MLP) matches fixed-depth GNNs on the standard test split and trails them only slightly under temporal cross-validation, so uniform graph context buys little accuracy at a high extraction cost. We propose Adaptive Context Escalation (ACE), a two-stage cascade: an MLP scores every transaction, and only transactions whose MLP score exceeds a validation-calibrated threshold are rescored by a GraphSAGE model that uses a structurally routed mixed-depth (1/2/3-hop) context. Scores are fused through validation-fitted empirical CDFs, so every decision is made per transaction and the method runs on a stream. We evaluate with forward-chaining temporal cross-validation over time steps 25--49 and test pre-registered hypotheses on seeds that were not used during the design. The cascade beats the MLP in every fold (PR-AUC \CascPR{} vs.\ \MlpPR{}, Holm $p=\HOneHolm$). It is statistically indistinguishable from the best validation-selected GNN (\BestGnnPR{}) while sending \CascGNN{} of transactions to the GNN and processing \CascNodes{} nodes per transaction, against \FixThreeNodes{} for a Fixed-3 GNN. Two hypotheses were not confirmed: the cascade does not significantly beat the best GNN, and its gain over a cascade whose second opinion is another MLP, which isolates plain ensembling, is not significant. The structural routing score also performs no better than random depth assignment with the same proportions. The practical result is GNN-level accuracy at about a quarter of the graph-processing cost of the best GNN.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Fraud detection, graph neural networks, cascade inference, temporal cross-validation, Elliptic dataset, reproducibility.
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Fraud-monitoring systems score transactions as they arrive. Graph neural networks (GNNs) \cite{kipf2017,hamilton2017,velickovic2018} can use the transaction graph around each payment, and the Elliptic Bitcoin benchmark \cite{weber2019} showed early gains for graph models over tabular baselines. In deployment, however, every GNN prediction requires extracting and processing a neighbourhood subgraph, and a fixed $k$-hop extraction pays that cost for every transaction, including the large majority that are clearly benign.
+
+This paper began as a study of structural hop routing: a closed-form score that assigns each transaction a 1-, 2- or 3-hop context before the GNN runs. Re-evaluating that study exposed problems that change its conclusions. The training code saved a reference to the live parameters instead of a copy, so the ``best'' checkpoint was the final epoch; correcting it raised PR-AUC by 0.02--0.09 for every model. Under the corrected protocol a node-only MLP is as accurate as every fixed-depth GNN on the paper's test split. A single train/validation/test split also overstated differences that shrink under temporal cross-validation.
+
+We therefore change the question from \emph{how many hops each transaction should get} to \emph{which transactions should get graph context at all}. Our contributions are:
+\begin{itemize}
+    \item \textbf{ACE cascade.} An MLP screens all transactions; a mixed-depth GNN gives a second opinion only on those above a validation-calibrated suspicion threshold. Thresholds and score maps are fitted on validation data, so the method is causal and streaming-compatible. On fresh seeds it beats the MLP in all five folds and matches the best standalone GNN at about a quarter of its node cost.
+    \item \textbf{A stricter evaluation protocol} for Elliptic: deep-copied checkpoints, deterministic GPU training, five-fold forward-chaining temporal cross-validation, validation-only model selection, and a pre-registered confirmation on fresh seeds.
+    \item \textbf{Honest ablations.} We compare against random depth assignment with matched proportions and against a cascade whose second opinion is another MLP, which separates the effect of graph context from the effect of ensembling.
+    \item \textbf{Audit findings} that affect other Elliptic studies: the checkpoint defect, run-to-run GPU non-determinism comparable to between-seed variance, and a non-causal gain from adding reverse edges.
+\end{itemize}
+
+\section{Related Work}
+
+\textit{GNNs for financial crime.} Weber et al.\ \cite{weber2019} introduced Elliptic and compared GCNs with tabular learners. CARE-GNN \cite{dou2020}, PC-GNN \cite{liu2021} and GraphConsis \cite{liu2020} address camouflage, class imbalance and relation inconsistency; DGraph \cite{tang2022} provides a larger financial anomaly benchmark, and Wang et al.\ \cite{wang2021} survey the area. These methods use a fixed neighbourhood radius at inference time.
+
+\textit{Adaptive receptive fields.} GeniePath \cite{liu2019}, STAR-GNN \cite{ma2021}, GRARF \cite{ma2023}, Selective-Hop GNN \cite{yan2025} and ADRP-GNN \cite{gao2025} learn how far to aggregate, inside the network. Sampling methods such as GraphSAINT \cite{zeng2020} and Cluster-GCN \cite{chiang2019} bound training cost but not per-query inference cost. Our cascade is complementary: it decides \emph{whether} a transaction receives graph context, before any extraction.
+
+\textit{Cascades.} Running a cheap model first and an expensive model only on hard or positive-looking cases is an old idea in detection \cite{viola2001}. We apply it to graph context in fraud scoring and test it under a temporal protocol.
+
+\section{Data and Problem Setup}
+
+The Elliptic graph \cite{weber2019} has 203,769 Bitcoin transactions, 234,355 directed payment edges and 49 time steps. 46,564 transactions are labelled, 4,545 of them illicit. Each node has 165 features: 93 local transaction features and 72 features that aggregate statistics of the node's one-hop neighbours. An edge $u\rightarrow v$ means $v$ spends an output of $u$, so the predecessors of $v$ exist when $v$ is scored. Every edge joins two transactions in the same time step.
+
+The task is binary classification of each labelled transaction. Because illicit transactions are rare and alert queues are ranked, we report PR-AUC (average precision) as the primary metric, plus ROC-AUC and precision among the 100 highest-scored transactions (P@100). As a cost proxy we report the number of nodes the system processes per transaction; we do not report wall-clock latency because our earlier per-transaction timings were dominated by background load on a shared machine.
+
+\section{Method}
+
+\subsection{Structurally routed GNN context}
+For a target $v$, the structural score of the original ACE router is
+\begin{equation}
+C(v) = 0.70\,\bigl(1 - \min(\deg(v)/10,\,1)\bigr) + 0.30\,\bigl(1 - \rho(v)\bigr),
+\end{equation}
+where $\rho(v)$ is the density of the induced subgraph on $v$'s temporal one-hop neighbours. With thresholds $T_1=0.86$ and $T_2=0.93$ (the 40th and 70th training percentiles), $v$ receives a 1-hop context if $C(v)<T_1$, 2 hops if $T_1\le C(v)<T_2$, and 3 hops otherwise; hubs therefore get shallow context and sparse nodes deep context. The context keeps the 10 highest-degree neighbours within the chosen radius, restricted to the target's time step. Over all labelled nodes the route shares are 26.1\%, 34.1\% and 39.8\%. A two-layer GraphSAGE \cite{hamilton2017} is trained on these subgraphs. With two message-passing layers a 3-hop route does not enlarge the receptive radius; it changes which neighbours enter the top-10 set.
+
+\subsection{Adaptive Context Escalation}
+Let $p_M(v)$ be the MLP probability and $p_G(v)$ the GNN probability. Let $F_M$ and $F_G$ be the empirical CDFs of the two models' scores on the validation set. For an escalation fraction $f$ and weight $w$, the threshold $\tau_f$ is the $(1-f)$ quantile of the validation MLP scores, and the final score is
+\begin{equation}
+s(v) = \begin{cases}
+(1-w)\,F_M(p_M(v)) + w\,F_G(p_G(v)), & p_M(v)\ge \tau_f,\\
+F_M(p_M(v)), & \text{otherwise.}
+\end{cases}
+\end{equation}
+Only escalated transactions require subgraph extraction and a GNN pass. Because $\tau_f$, $F_M$ and $F_G$ are fixed on validation data, each test transaction is scored independently of the others. On a shifted test period the realised escalation rate can differ from $f$.
+
+$(f,w)$ is chosen per fold on validation data from $f\in\{0.05,0.1,0.2,0.3,0.4,0.6,0.8,1.0\}$ and $w\in\{0.25,0.5,0.75\}$. To favour low cost we take the smallest $f$ whose mean validation PR-AUC is within 0.005 of the best configuration. The cost is
+\begin{equation}
+\text{nodes/tx} = 1 + \frac{1}{N}\sum_{v:\,p_M(v)\ge\tau_f} |\mathcal{C}(v)|,
+\end{equation}
+where $|\mathcal{C}(v)|$ is the size of $v$'s GNN context including $v$.
+
+\begin{algorithm}[t]
+\caption{ACE cascade at inference time}
+\label{alg:cascade}
+\begin{algorithmic}[1]
+\Require transaction $v$; MLP; GNN; $\tau_f$, $w$, $F_M$, $F_G$ from validation
+\State $p_M \gets \text{MLP}(x_v)$
+\If{$p_M < \tau_f$}
+    \State \Return $F_M(p_M)$ \Comment{no graph extraction}
+\EndIf
+\State $h \gets$ route$(C(v))$; extract top-10 $h$-hop context $\mathcal{C}(v)$
+\State $p_G \gets \text{GNN}(\mathcal{C}(v))[v]$
+\State \Return $(1-w)F_M(p_M) + w F_G(p_G)$
+\end{algorithmic}
+\end{algorithm}
+
+\section{Evaluation Protocol}
+
+\subsection{Training}
+All models are trained identically: two layers with 64 hidden units, dropout 0.5, Adam (learning rate 0.01, weight decay $5\times10^{-4}$), batch size 256, 100 epochs and class weights $n/(2n_c)$ computed on the fold's training split. The checkpoint with the best validation ROC-AUC is kept as a deep copy. We enable PyTorch deterministic algorithms; without them, three repetitions of the same seed gave PR-AUC 0.479, 0.440 and 0.484, a spread comparable to the between-seed standard deviation. With them, repeated runs are bit-identical.
+
+\subsection{Temporal cross-validation}
+We use five forward-chaining folds (Table~\ref{tab:folds}). Each fold trains on all earlier time steps, selects models on the next five steps and tests on the five after that. Fold 5 falls after the closure of a large dark market around step 43, where all models perform poorly; we keep it to avoid selecting favourable periods. We also report the original split of earlier Elliptic work (train 1--34, validation 35--40, test 41--49).
+
+\begin{table}[t]
+\caption{Forward-chaining folds (time steps).}
+\label{tab:folds}
+\centering
+\begin{tabular}{cccccc}
+\toprule
+Fold & Train & Val. & Test & Test illicit \\
+\midrule
+1 & 1--19 & 20--24 & 25--29 & 652 \\
+2 & 1--24 & 25--29 & 30--34 & 591 \\
+3 & 1--29 & 30--34 & 35--39 & 447 \\
+4 & 1--34 & 35--39 & 40--44 & 515 \\
+5 & 1--39 & 40--44 & 45--49 & 121 \\
+\midrule
+Holdout & 1--34 & 35--40 & 41--49 & 524 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comparators}
+\textit{Existing models:} the node-only MLP; GraphSAGE with Fixed-1 and Fixed-3 contexts; GraphSAGE with \emph{Random-matched} depth, where each transaction's depth is drawn from a hash of its identifier with the same 1/2/3-hop proportions as ACE; and GraphSAGE with the ACE context alone. ``Best GNN'' is the existing GNN with the highest mean validation PR-AUC in each fold. \textit{Cascade controls:} the same cascade with a second MLP (different seed) as the second opinion, which measures what ensembling alone provides, and the same cascade with the Random-matched GNN.
+
+\subsection{Design and confirmation}
+We designed the method in two stages. An exploratory cross-validation with seeds 42, 123 and 456 compared several candidate second-opinion models. The cascade with the ACE-context GNN was then frozen in a written pre-registration, and tested on seeds 789, 2024 and 3000, which had not been used on folds 1--5. The pre-registered hypotheses are that the cascade beats (H1) the MLP, (H2) the best GNN and (H3) the MLP-only cascade. Each is tested with a one-sided paired $t$-test over the 15 fold$\times$seed units with Holm correction, and is counted as confirmed only if it is significant and the fold-mean difference is positive in at least four of five folds.
+
+\section{Results}
+
+\subsection{Confirmation (fresh seeds)}
+Table~\ref{tab:confirm} reports the confirmation run and Table~\ref{tab:hyp} the pre-registered tests. H1 is \HOneVerdict{} (difference \HOneDiff{}, Holm $p=\HOneHolm$, positive in \HOneFolds{} folds), H2 is \HTwoVerdict{} (\HTwoDiff{}, $p=\HTwoHolm$, \HTwoFolds{}) and H3 is \HThreeVerdict{} (\HThreeDiff{}, $p=\HThreeHolm$, \HThreeFolds{}).
+
+The confirmed result is the improvement over the MLP: the cascade was better on all 15 fold$\times$seed units. Against the best GNN the 95\% confidence interval spans zero, so the defensible statement is equivalent accuracy at lower cost, not higher accuracy: the cascade processes \CascNodes{} nodes per transaction where the selected GNNs process \BestGnnNodes{} on average and Fixed-3 \FixThreeNodes{}. The comparison with the MLP-only cascade points the same way in four of five folds but does not reach significance, so we cannot claim that the graph second opinion adds more than a second, differently initialised model would. Fig.~\ref{fig:cost} plots accuracy against cost.
+
+\begin{table}[t]
+\caption{Confirmation run: seeds 789, 2024, 3000, folds 1--5. Mean of fold means; $\pm$ is the SD across folds, which is dominated by the difference between fold 5 and the others.}
+\label{tab:confirm}
+\centering
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Model & PR-AUC & ROC-AUC & P@100 & Nodes/tx & GNN calls \\
+\midrule
+\TabConfirmRows
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[t]
+\caption{Pre-registered tests on the confirmation seeds (PR-AUC). $\Delta$ with 95\% CI over 15 fold$\times$seed units; one-sided paired $t$; Holm-adjusted $p$.}
+\label{tab:hyp}
+\centering
+\setlength{\tabcolsep}{2pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Contrast & $\Delta$ [95\% CI] & Folds & Units & $p$ & Holm $p$ \\
+\midrule
+\TabConfirmContrasts
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/cost_vs_prauc.png}
+\caption{PR-AUC against nodes processed per transaction on the confirmation seeds (mean of fold means). Cascades in blue, the proposed cascade as a red star, standalone models in grey.}
+\label{fig:cost}
+\end{figure}
+
+\subsection{Per-fold behaviour}
+Table~\ref{tab:folds_res} breaks PR-AUC down by fold. Absolute values vary widely across time: the same models that reach about 0.7 PR-AUC in folds 1--4 fall below 0.1 in fold 5. Comparisons should therefore be read within folds.
+
+\begin{table}[t]
+\caption{PR-AUC per fold, confirmation seeds.}
+\label{tab:folds_res}
+\centering
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+Fold (test) & MLP & Fixed-3 & ACE GNN & Best GNN & Casc.\ MLP & ACE casc. \\
+\midrule
+\TabConfirmFolds
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Does the structural score matter?}
+Table~\ref{tab:secondary} gives the secondary contrasts. Inside the cascade, the ACE-context GNN and the Random-matched GNN are interchangeable (\CascRandDiff{}, two-sided $p=\CascRandP$). Standalone, the ACE-context GNN beat Fixed-3 in all five folds on the exploratory seeds (Table~\ref{tab:explore}), but this did not replicate on the confirmation seeds, where it trails Fixed-3 and Random-matched without a significant difference. The gain therefore comes from escalating only suspicious transactions to a graph model, not from the degree/density score choosing depths per node. We report this because an earlier version of this work attributed the gain to the score.
+
+\begin{table}[t]
+\caption{Secondary contrasts on the confirmation seeds (two-sided paired $t$).}
+\label{tab:secondary}
+\centering
+\setlength{\tabcolsep}{2pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Contrast & $\Delta$ [95\% CI] & Folds & Units & $p$ & -- \\
+\midrule
+\TabConfirmSecondary
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Exploratory seeds and the original split}
+For transparency, Table~\ref{tab:explore} gives the exploratory cross-validation that led to the design, and Table~\ref{tab:holdout} the original holdout split. The holdout split favours the graph models more than cross-validation does; a single split would have overstated the graph contribution.
+
+\begin{table}[t]
+\caption{Exploratory CV (seeds 42, 123, 456; used to choose the design).}
+\label{tab:explore}
+\centering
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Model & PR-AUC & ROC-AUC & P@100 & Nodes/tx & GNN calls \\
+\midrule
+\TabExploreRows
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[t]
+\caption{Original holdout split (test steps 41--49), 5 seeds; $\pm$ is the SD across seeds.}
+\label{tab:holdout}
+\centering
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Model & PR-AUC & ROC-AUC & P@100 & Nodes/tx & GNN calls \\
+\midrule
+\TabHoldoutRows
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Audit Findings}
+
+\subsection{Checkpoint defect}
+The original training scripts stored \texttt{best = model.state\_dict()}. In PyTorch this is a dictionary of references to the live parameter tensors, so the stored ``best'' state follows training to the last epoch; \texttt{state\_dict().copy()} has the same problem because it copies only the dictionary. In a controlled comparison on the holdout split, training the MLP with the same five seeds with and without the deep copy, the defect alone cost between 0.079 and 0.171 PR-AUC per seed. Across models, the earlier five-seed results (with the defect) and our corrected 20-seed results differ as follows: MLP 0.383 vs.\ 0.474, GraphSAGE Fixed-3 0.407 vs.\ 0.442, ACE context 0.398 vs.\ 0.465, and Random-matched 0.438 vs.\ 0.459. Results produced with the defect, including those in an earlier draft of this paper, should not be used.
+
+\subsection{Why a node-only MLP is strong on Elliptic}
+72 of the 165 features already summarise each node's one-hop neighbourhood. With all features, the MLP (0.474 $\pm$ 0.027, 20 seeds) is not significantly worse than any causal GNN context on the holdout split. With only the 93 local features the MLP drops to 0.348, and a GNN over two hops of predecessors beats it by 0.054 ($p=0.004$, 14 seeds). Graph context helps on Elliptic mainly where the pre-aggregated features do not already carry it.
+
+\subsection{Reverse edges leak future information}
+Adding reverse edges, so that a transaction receives messages from the transactions that later spend its outputs, raises holdout PR-AUC by 0.072 over predecessor-only context (Holm $p=0.0003$, 20 seeds). Those successors do not exist when the transaction is scored, so this gain is not available to a real-time system. Evaluations that treat the Elliptic graph as undirected may include this effect.
+
+\section{Limitations}
+We evaluate one dataset; we searched for a second public fraud graph with a leakage-safe chronological split and at least 200 illicit test nodes and did not find a suitable one. Cost is measured in processed nodes, not milliseconds. The cascade's $(f,w)$ is selected on a short validation window, and the realised escalation rate moves with score shift between periods. Fold 5 has few illicit transactions and contributes little to the comparisons. The method was chosen after an exploratory analysis; the confirmation run on fresh seeds guards against seed-level overfitting but uses the same time folds.
+
+\section{Conclusion}
+Uniform $k$-hop graph context is an expensive default for transaction fraud scoring on Elliptic: once evaluation errors are removed, a node-only MLP comes close to it at a fraction of the cost. Escalating only the transactions an MLP already finds suspicious to a mixed-depth GNN beat the MLP in every fold on fresh seeds and matched the best standalone GNN while processing about a quarter of its nodes. Two things did not hold up: the cascade is not significantly more accurate than the best GNN, and its advantage over an MLP-only cascade is not significant, so part of the gain may be ordinary ensembling. The structural routing score is not the source of the gain; random depth mixing with the same proportions performs the same. Testing the cascade on a second fraud graph with a leakage-safe temporal split is the main open step. Code, per-seed predictions, pre-registrations and the scripts that generate every table are released with the paper.
+
+\begin{thebibliography}{00}
+\bibitem{weber2019} M. Weber et al., ``Anti-money laundering in bitcoin: Experimenting with graph convolutional networks for financial fraud detection,'' in \textit{Proc. KDD Workshop on Anomaly Detection in Finance}, 2019.
+\bibitem{kipf2017} T. N. Kipf and M. Welling, ``Semi-supervised classification with graph convolutional networks,'' in \textit{Proc. ICLR}, 2017.
+\bibitem{hamilton2017} W. L. Hamilton, R. Ying, and J. Leskovec, ``Inductive representation learning on large graphs,'' in \textit{Proc. NeurIPS}, 2017.
+\bibitem{velickovic2018} P. Veli\v{c}kovi\'{c} et al., ``Graph attention networks,'' in \textit{Proc. ICLR}, 2018.
+\bibitem{liu2019} Z. Liu et al., ``GeniePath: Graph neural networks with adaptive receptive paths,'' in \textit{Proc. AAAI}, 2019.
+\bibitem{ma2023} X. Ma et al., ``Learning discrete adaptive receptive fields for graph convolutional networks,'' \textit{Sci. China Inf. Sci.}, 2023.
+\bibitem{ma2021} X. Ma et al., ``Improving graph neural networks with structural adaptive receptive fields,'' in \textit{Proc. WWW}, 2021.
+\bibitem{yan2025} H. Yan et al., ``Selective-Hop graph neural networks for semi-supervised node classification,'' \textit{Neurocomputing}, 2025.
+\bibitem{gao2025} H. Gao et al., ``Adaptive receptive field graph neural networks,'' \textit{Neural Networks}, 2025.
+\bibitem{zeng2020} H. Zeng et al., ``GraphSAINT: Graph sampling based inductive learning method,'' in \textit{Proc. ICLR}, 2020.
+\bibitem{chiang2019} W.-L. Chiang et al., ``Cluster-GCN: An efficient algorithm for training deep and large graph convolutional networks,'' in \textit{Proc. KDD}, 2019.
+\bibitem{dou2020} Y. Dou et al., ``Enhancing graph neural network-based fraud detectors against camouflaged fraudsters,'' in \textit{Proc. CIKM}, 2020.
+\bibitem{liu2021} Y. Liu et al., ``Pick and choose: A GNN-based imbalanced learning approach for fraud detection,'' in \textit{Proc. WWW}, 2021.
+\bibitem{liu2020} Z. Liu et al., ``Alleviating the inconsistency problem of applying graph neural network to fraud detection,'' in \textit{Proc. SIGIR}, 2020.
+\bibitem{tang2022} X. Huang et al., ``DGraph: A large-scale financial dataset for graph anomaly detection,'' in \textit{Proc. NeurIPS Datasets and Benchmarks Track}, 2022.
+\bibitem{wang2021} J. Wang, S. Zhang, Y. Xiao, and R. Song, ``A review on graph neural network methods in financial applications,'' \textit{arXiv:2111.15367}, 2021.
+\bibitem{viola2001} P. Viola and M. Jones, ``Rapid object detection using a boosted cascade of simple features,'' in \textit{Proc. CVPR}, 2001.
+\end{thebibliography}
+
+\end{document}

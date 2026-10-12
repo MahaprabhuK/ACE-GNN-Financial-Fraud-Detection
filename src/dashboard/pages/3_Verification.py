@@ -39,7 +39,7 @@ from src.investigation.report import (
 # HEADER
 # ============================================================
 
-theme.brand()
+# theme.brand() is drawn once by app.py (st.navigation entry point)
 
 theme.header(
     kicker="VERIFICATION DESK",

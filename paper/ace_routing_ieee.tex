@@ -1,0 +1,205 @@
+\documentclass[conference,a4paper]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{array}
+
+% Every experimental number in this paper is a macro generated from results/focused/*.csv by
+% scripts/make_routing_numbers.py; scripts/check_paper_numbers.py recomputes and verifies them.
+\input{generated/routing_numbers}
+
+\begin{document}
+
+\title{Does Structural Routing Help? A Budget-Controlled Test of Adaptive Context Expansion for GNN Fraud Detection}
+
+\author{
+{\footnotesize
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}cccc@{}}
+  \begin{tabular}[t]{c}
+    \textbf{Mahaprabhu K} \\
+    \textit{School of Computer Science} \\
+    \textit{and Engineering} \\
+    Vellore Institute of Technology \\
+    Vellore, Tamilnadu, India \\
+    {\scriptsize mahaprabhu.k2024@vitstudent.ac.in}
+  \end{tabular}
+  &
+  \begin{tabular}[t]{c}
+    \textbf{Priyanka M} \\
+    \textit{School of Computer Science} \\
+    \textit{and Engineering} \\
+    Vellore Institute of Technology \\
+    Vellore, Tamilnadu, India \\
+    {\scriptsize priyanka.m2024@vitstudent.ac.in}
+  \end{tabular}
+  &
+  \begin{tabular}[t]{c}
+    \textbf{Karthikeyan S} \\
+    \textit{School of Computer Science} \\
+    \textit{and Engineering} \\
+    Vellore Institute of Technology \\
+    Vellore, Tamilnadu, India \\
+    {\scriptsize karthikeyan.s2024@vitstudent.ac.in}
+  \end{tabular}
+  &
+  \begin{tabular}[t]{c}
+    \textbf{Berlin M A} \\
+    \textit{(Under the guidance of)} \\
+    \textit{School of Computer Science} \\
+    \textit{and Engineering} \\
+    Vellore Institute of Technology \\
+    Vellore, Tamilnadu, India \\
+    {\scriptsize berlin.ma@vit.ac.in}
+  \end{tabular}
+\end{tabular*}
+}
+}
+
+\maketitle
+
+\begin{abstract}
+Adaptive Context Expansion (ACE) gives each transaction a 1-, 2- or 3-hop neighbourhood chosen by a closed-form structural score, so that a graph neural network (GNN) fraud detector processes less context than a fixed 3-hop extraction. Whether the \emph{score} matters, rather than the smaller context alone, has not been tested at matched cost. We turn ACE's thresholds into a budget knob calibrated on training data and compare, at \NBudgets{} context budgets and with \NSeeds{} seeds each, ACE against random allocation of exactly the same depth mix (Random-Matched) and against the reversed rule (Inverse-ACE), with Fixed-1/2/3 anchors, on the Elliptic Bitcoin graph with a temporal split. \SweepVerdictPR{} At its default thresholds ACE processes \AceDefNodes{} nodes per transaction against \FixThreeNodes{} for Fixed-3 (\NodeReduction\% fewer). The score itself is nearly a degree rule: \TieTop\% of training transactions sit on three tied score values. Matching the number of layers to the context depth matters more than the routing: compared with two layers on the same 3-hop contexts, \DepthThreeVerdict. Single-transaction latency, decomposed into routing, extraction, transfer and forward time by degree bucket, shows that ACE's score is the most expensive stage on hub transactions (median \AceHubRouteMs{} ms), so ACE is slower than Fixed-3 on hubs.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Fraud detection, graph neural networks, adaptive receptive field, ablation, Elliptic dataset, latency.
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+GNNs \cite{kipf2017,hamilton2017,velickovic2018} score a transaction from the graph around it, and every prediction pays for extracting that neighbourhood. Adaptive Context Expansion (ACE) reduces the cost by giving each transaction its own depth: a structural score $C(v)$ sends high-degree transactions to a 1-hop context and sparse ones to a 2- or 3-hop context. Earlier evaluations of ACE compared it with fixed-depth GNNs, so any difference could come from the routing score or simply from processing a different amount of context. A random allocation with the same proportions of 1-, 2- and 3-hop contexts separates the two.
+
+This paper asks one question: \emph{at a given context budget, does ACE's structural routing beat random allocation of the same depth mix, and where does the extraction cost actually go?} Our contributions are:
+\begin{itemize}
+    \item A budget-controlled comparison of ACE, Random-Matched and Inverse-ACE at \NBudgets{} budgets with \NSeeds{} paired seeds and Holm-corrected tests.
+    \item A measurement of how much the routing score depends on degree alone, which limits the budgets ACE can reach.
+    \item A depth-matched test: 1, 2 and 3 message-passing layers on 1-, 2- and 3-hop contexts.
+    \item A single-transaction latency decomposition (routing, extraction, tensor transfer, GNN forward) stratified by degree.
+\end{itemize}
+
+\section{Related Work}
+
+\textit{Adaptive receptive fields.} GeniePath \cite{liu2019}, STAR-GNN \cite{ma2021}, GRARF \cite{ma2023} and ADRP-GNN \cite{gao2025} learn a per-node receptive field inside the network, by gating multi-hop signals, constructing structural receptive fields, selecting multi-hop neighbours with reinforcement learning, or a meta-learner over multi-hop convolutions. ACE has no trainable routing parameters and decides the depth before any extraction.
+
+\textit{Neighbour selection in fraud detection.} CARE-GNN \cite{dou2020}, PC-GNN \cite{liu2021} and GraphConsis \cite{liu2020} select, sample or reweight neighbours to handle camouflage, class imbalance and inconsistency. They choose \emph{which} neighbours to aggregate within a fixed number of layers, not how many hops to extract, and are complementary to depth routing.
+
+\textit{Sampling.} GraphSAINT \cite{zeng2020} and Cluster-GCN \cite{chiang2019} make training on large graphs feasible by sampling subgraphs; they do not set a per-transaction context at inference time.
+
+\section{Setup}
+
+\subsection{Data and split}
+The Elliptic graph \cite{weber2019} has 203,769 Bitcoin transactions, 234,355 directed payment edges and 49 time steps; 4,545 transactions are labelled illicit and 42,019 licit, and no edge connects different time steps \cite{weber2019}. We use the 165 node features (the 94 local features of \cite{weber2019} without the time step, and 72 aggregated features), train on time steps 1--34, select checkpoints on 35--40 and test once on 41--49.
+
+\subsection{Contexts and routing}
+A $h$-hop context of $v$ contains the target and the 10 highest-degree transactions within $h$ hops (in either direction), restricted to $v$'s time step, with the induced directed edges. ACE computes
+\begin{equation}
+C(v) = 0.7\,(1 - \min(d(v)/10, 1)) + 0.3\,(1 - \rho(v)),
+\end{equation}
+where $d(v)$ is the total degree and $\rho(v)$ the density of the subgraph induced by $v$'s one-hop neighbours. With thresholds $T_1 < T_2$, $v$ gets 1 hop if $C(v) < T_1$, 2 hops if $T_1 \le C(v) < T_2$ and 3 hops otherwise. The default thresholds are $T_1 = \DefTOne$ and $T_2 = \DefTTwo$, which give \DefShareOne\%, \DefShareTwo\% and \DefShareThree\% of training transactions 1, 2 and 3 hops.
+
+\subsection{Budgets and controls}
+For a budget $B$ (mean context nodes per training transaction) we choose $(T_1, T_2)$ on the training split only, searching all pairs of cut points between distinct score values for the pair whose training cost is closest to $B$. Thresholds are frozen before any model is trained. \emph{Random-Matched} assigns hops at random with exactly ACE's 1/2/3-hop proportions in each split, using a random generator fixed per seed and budget. \emph{Inverse-ACE} applies the same rule to $-C(v)$, so that hubs receive deep contexts, with its own thresholds calibrated to ACE's training cost. Anchors are Fixed-1, Fixed-2 and Fixed-3.
+
+\subsection{Model, training and tests}
+All runs use a 2-layer GraphSAGE \cite{hamilton2017} (hidden size 64, dropout 0.5), Adam (learning rate 0.01, weight decay $5\times10^{-4}$), batch size 256, 100 epochs and inverse-frequency class weights. The checkpoint with the best validation ROC-AUC is kept (deep copy); test data are used once. Training is deterministic and every configuration uses the same \NSeeds{} seeds (\SeedList). We report test PR-AUC (illicit class), ROC-AUC and macro-F1 at a threshold chosen on validation. At each budget, ACE is compared with Random-Matched and with Inverse-ACE by paired $t$-tests across seeds (Wilcoxon signed-rank reported alongside), with 95\% confidence intervals, Cohen's $d_z$ and Holm correction across budgets. Standard deviations are sample SDs.
+
+\section{Results}
+
+\subsection{How much the score depends on degree}
+The score takes only \NDistinctC{} distinct values on labelled transactions, and three of them cover \TieTop\% of the training split: degree 1 with zero density (\TieA\%), degree 2 (\TieB\%) and degree 3 (\TieC\%). A threshold cannot split a tied value, so ACE can only realise a few budgets, and for most transactions the route is a function of degree. We therefore placed the budgets at points ACE can reach (Table~\ref{tab:budget}).
+
+\subsection{Budget sweep}
+Table~\ref{tab:budget} and Fig.~\ref{fig:sweep} report the sweep. \SweepVerdictPR{} For ROC-AUC: \SweepVerdictROC{} For macro-F1: \SweepVerdictFone{} The direction check gives: \InverseVerdictPR{}
+
+\begin{table*}[t]
+\centering
+\caption{Budget sweep (GraphSAGE, \NSeeds{} seeds). Budget = target mean training context; nodes = realised mean test context. PR-AUC mean $\pm$ SD across seeds. $\Delta$ = ACE $-$ Random-Matched PR-AUC with 95\% CI; $p$ Holm-adjusted across budgets.}
+\label{tab:budget}
+\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{2}{c}{ACE} & \multicolumn{2}{c}{Random-Matched} & \multicolumn{2}{c}{Inverse-ACE} & & \\
+Budget & nodes & PR-AUC & nodes & PR-AUC & nodes & PR-AUC & $\Delta$ [95\% CI] & $p_{\text{Holm}}$ \\
+\midrule
+\TabBudgetRows
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/routing_budget_sweep.png}
+\caption{Test PR-AUC against realised context size (mean $\pm$ SD over \NSeeds{} seeds). Fixed-$k$ anchors as grey markers.}
+\label{fig:sweep}
+\end{figure}
+
+\subsection{ACE against fixed depths}
+Table~\ref{tab:anchor} gives the anchors. ACE at its default thresholds processes \AceDefNodes{} nodes per test transaction, against \FixOneNodes{}, \FixTwoNodes{} and \FixThreeNodes{} for Fixed-1, -2 and -3. On PR-AUC, Fixed-3 against ACE: \FixThreeVsAce{} Fixed-1 against ACE: \FixOneVsAce{} Across all \NHeadPR{} configurations compared with default ACE, \NSigHeadPR{} differ significantly in PR-AUC after Holm correction.
+
+\begin{table}[t]
+\centering
+\caption{Fixed-depth anchors and default ACE (mean $\pm$ SD, \NSeeds{} seeds; nodes and edges per test transaction).}
+\label{tab:anchor}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccccc}
+\toprule
+Context & PR-AUC & ROC-AUC & Macro-F1 & Nodes & Edges \\
+\midrule
+\TabAnchorRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Depth-matched layers}
+With two message-passing layers, nodes three hops away cannot influence the target, so a 3-hop context only changes which neighbours fill the 10 slots. Table~\ref{tab:depth} varies the number of layers. Three layers on 3-hop contexts against two layers on the same contexts: \DepthThreeVerdict{} Three against two layers on ACE contexts: \DepthAceVerdict{} One against two layers on 1-hop contexts: \DepthOneVerdict{} Fixed-3 against Fixed-2 with two layers: \ThirdHopVerdict{} Three layers on 3-hop contexts against the 2-layer Fixed-2 model: \DepthThreeVsTwoVerdict{} The PR-AUC gain from the third layer does not carry over to ROC-AUC (3-hop: \DepthThreeROCVerdict; ACE: \DepthAceROCVerdict), so the extra layer changes PR-AUC, which is dominated by the illicit class, without a detectable change in the overall ranking. The PR-AUC effect of the third layer is larger than every ACE $-$ Random-Matched difference in Table~\ref{tab:budget}.
+
+\begin{table}[t]
+\centering
+\caption{Layers $\times$ context depth (GraphSAGE; mean $\pm$ SD).}
+\label{tab:depth}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccccc}
+\toprule
+Context & Layers & PR-AUC & ROC-AUC & Macro-F1 & $n$ \\
+\midrule
+\TabDepthRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Where the cost goes}
+Table~\ref{tab:lat} reports single-transaction latency ($B=1$, no cache, one process, 50 warm-up transactions, synchronised timers) on an \GPU{} over the same \LatN{} test transactions for every strategy, sampled by degree bucket (\LatHubN{} hubs with degree $\ge$ \LatDegPNinetyNine). Median end-to-end time is \AceEtoE{} ms for ACE, \FixThreeEtoE{} ms for Fixed-3, \RandEtoE{} ms for Random-Matched and \FixOneEtoE{} ms for Fixed-1. ACE's routing step, which includes the one-hop density computation, takes a median \AceRouteMs{} ms (\AceRouteShare\% of its end-to-end time), and the GNN forward pass accounts for \ForwardShareAce\%. Hub transactions behave differently. There the density computation is expensive: ACE's routing step takes a median \AceHubRouteMs{} ms against \AceHubExtractMs{} ms for its extraction, and ACE's median end-to-end time on hubs is \AceHubEtoE{} ms against \FixThreeHubEtoE{} ms for Fixed-3 and \RandHubEtoE{} ms for Random-Matched, which uses the same depth mix without computing the score. The 95th-percentile end-to-end time on hubs is \AceHubPNF{} ms for ACE, \RandHubPNF{} ms for Random-Matched and \FixThreeHubPNF{} ms for Fixed-3. In this implementation, routing hubs to shallow contexts does not save time, because scoring them costs more than the extraction it avoids. These are timings from one machine without repeated sessions, and we do not attach significance tests to them.
+
+\begin{table*}[t]
+\centering
+\caption{Latency per transaction in ms (median, interquartile range, 95th percentile; stage medians; hub bucket = top 1\% degree).}
+\label{tab:lat}
+\begin{tabular}{lccccccccc}
+\toprule
+Strategy & Median & IQR & p95 & Routing & Extraction & Forward & Hub median & Hub p95 & Nodes \\
+\midrule
+\TabLatRows
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Discussion and Limitations}
+
+\textit{Statistical power.} The median SD of the paired ACE $-$ Random-Matched PR-AUC difference is \SdDiff{} over \NSeeds{} seeds, so only differences of about \MDE{} PR-AUC or larger are detectable with 80\% power before Holm correction. A non-significant result here means no difference of that size was detected, not that the strategies are equivalent.
+
+\textit{Is graph context needed at all?} In an earlier run under the same training protocol with \EtwoN{} seeds, a node-only MLP reached PR-AUC \MlpPR{} against \EtwoAcePR{} for ACE (ACE $-$ MLP: PR-AUC $\Delta = \EtwoPrDiff$, Holm $p = \EtwoPrHolm$; ROC-AUC $\Delta = \EtwoRocDiff$, Holm $p = \EtwoRocHolm$). In that run ACE's context gave a significant ROC-AUC gain over the MLP and no significant PR-AUC difference, so any routing benefit must be judged against the node-only baseline as well as against other contexts.
+
+\textit{Scope.} We test one dataset and one backbone (GraphSAGE). Contexts keep the 10 highest-degree neighbours within the radius, which is not hop-faithful, and messages follow edge direction, so part of an undirected context never reaches the target. The score's ties restrict ACE to a few budgets, and Inverse-ACE's cost matches ACE's only approximately. Latency is measured on a single laptop GPU.
+
+\section{Conclusion}
+
+We tested whether ACE's structural score, rather than the smaller context it produces, explains its results. \SweepVerdictPR{} The routing score is close to a degree rule, so the space of budgets it can realise is small, and computing it is the slowest stage for hub transactions. A larger effect came from depth: a third message-passing layer on 3-hop contexts raised PR-AUC (\DepthThreeVerdict). Code, frozen thresholds, per-seed results and the scripts that generate every number in this paper are released with it.
+
+\bibliographystyle{IEEEtran}
+\bibliography{ace_routing}
+
+\end{document}

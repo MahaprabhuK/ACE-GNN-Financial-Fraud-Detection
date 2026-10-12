@@ -10,3 +10,10 @@ gatherUsageStats = false
 
 [server]
 maxUploadSize = 200
+# .venv lives inside the project folder; watching it makes Streamlit re-import torch_geometric
+# half-way through a page run ("partially initialized module"). Restart the server after code edits.
+fileWatcherType = "none"
+
+[client]
+showErrorDetails = "none"
+toolbarMode = "minimal"

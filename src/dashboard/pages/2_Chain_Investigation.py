@@ -50,7 +50,7 @@ graph, model, predict_fn = get_prediction_service()
 # HEADER
 # ============================================================
 
-theme.brand()
+# theme.brand() is drawn once by app.py (st.navigation entry point)
 
 theme.header(
     kicker="CHAIN INVESTIGATION",
@@ -77,7 +77,7 @@ target_input = st.sidebar.text_input(
 investigate_button = st.sidebar.button(
     "🚀 Run investigation",
     type="primary",
-    use_container_width=True,
+    width="stretch",
 )
 
 max_depth = st.sidebar.slider(
@@ -223,7 +223,7 @@ def render_india_map(chain):
 
     st.plotly_chart(
         figure,
-        use_container_width=True,
+        width="stretch",
     )
 
 

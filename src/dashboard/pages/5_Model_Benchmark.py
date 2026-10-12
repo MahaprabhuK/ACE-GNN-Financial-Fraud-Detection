@@ -124,7 +124,7 @@ with c1:
         fillcolor='rgba(56, 189, 248, 0.15)'
     ))
     fig_spark1.update_layout(height=65, margin=dict(l=0,r=0,t=0,b=0), xaxis=dict(visible=False), yaxis=dict(visible=False), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)')
-    st.plotly_chart(fig_spark1, use_container_width=True)
+    st.plotly_chart(fig_spark1, width="stretch")
 
 with c2:
     st.markdown(
@@ -143,7 +143,7 @@ with c2:
         fillcolor='rgba(129, 140, 248, 0.15)'
     ))
     fig_spark2.update_layout(height=65, margin=dict(l=0,r=0,t=0,b=0), xaxis=dict(visible=False), yaxis=dict(visible=False), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)')
-    st.plotly_chart(fig_spark2, use_container_width=True)
+    st.plotly_chart(fig_spark2, width="stretch")
 
 with c3:
     st.markdown(
@@ -162,7 +162,7 @@ with c3:
     ))
     fig_donut1.add_annotation(text="92.5%", font=dict(size=20, family="Oswald", color="#ffffff"), showarrow=False)
     fig_donut1.update_layout(height=110, margin=dict(l=0,r=0,t=0,b=0), showlegend=False, paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)')
-    st.plotly_chart(fig_donut1, use_container_width=True)
+    st.plotly_chart(fig_donut1, width="stretch")
 
 with c4:
     st.markdown(
@@ -181,7 +181,7 @@ with c4:
     ))
     fig_donut2.add_annotation(text="88.5%", font=dict(size=20, family="Oswald", color="#ffffff"), showarrow=False)
     fig_donut2.update_layout(height=110, margin=dict(l=0,r=0,t=0,b=0), showlegend=False, paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)')
-    st.plotly_chart(fig_donut2, use_container_width=True)
+    st.plotly_chart(fig_donut2, width="stretch")
 
 st.markdown("<br>", unsafe_allow_html=True)
 
@@ -329,7 +329,7 @@ with tab1:
         height=380,
     )
     theme.style_figure(fig_net, height=380)
-    st.plotly_chart(fig_net, use_container_width=True)
+    st.plotly_chart(fig_net, width="stretch")
 
 # ------------------------------------------------------------
 # TAB 2: INVESTIGATION PIPELINE FLOW (MATCHING REFERENCE BOTTOM PANEL)
@@ -387,7 +387,7 @@ with tab2:
         height=480,
     )
     theme.style_figure(fig_sankey, height=480)
-    st.plotly_chart(fig_sankey, use_container_width=True)
+    st.plotly_chart(fig_sankey, width="stretch")
 
 # ------------------------------------------------------------
 # TAB 3: DATA DARKNESS STRESS TEST
@@ -447,7 +447,7 @@ with tab3:
             xaxis=dict(tickvals=[0, 30, 50, 70]),
         )
         theme.style_figure(fig_rob, height=450)
-        st.plotly_chart(fig_rob, use_container_width=True)
+        st.plotly_chart(fig_rob, width="stretch")
         
     with col_stats:
         st.markdown("<br>", unsafe_allow_html=True)

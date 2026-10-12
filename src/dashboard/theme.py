@@ -75,6 +75,12 @@ code, pre {
   font-family: 'Fira Code', monospace !important;
 }
 
+/* keep Streamlit's icon font: the span rules above would otherwise print icon names
+   such as "_arrow_right" / "keyboard_arrow_down" as text on expanders and menus */
+[data-testid="stIconMaterial"], .material-symbols-rounded, [class*="material-symbols"] {
+  font-family: 'Material Symbols Rounded' !important;
+}
+
 hr { border-color: var(--border-muted); }
 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -161,6 +167,12 @@ nav[data-testid="stSidebarNav"] a[aria-current="page"] span {
 .stButton > button[kind="primary"]:hover {
   background: #e2e8f0;
   border-color: #e2e8f0;
+}
+
+/* the global ".stApp p, span" text colour would make text on white buttons invisible */
+.stButton > button[kind="primary"] p, .stButton > button[kind="primary"] span,
+.stButton > button:hover p, .stButton > button:hover span {
+  color: #0a0b0e !important;
 }
 
 /* ---------- Noir Hero Banner ---------- */
@@ -292,6 +304,10 @@ nav[data-testid="stSidebarNav"] a[aria-current="page"] span {
 .agn-pill-high   { color:#c62b23; background:#ffebe9; border:1px solid #ffc7c2; }
 .agn-pill-medium { color:#a36a00; background:#fff3e0; border:1px solid #ffe0b0; }
 .agn-pill-low    { color:#1e7c34; background:#e8f9ec; border:1px solid #bfeccb; }
+/* pill text is a <span>; keep its own colour instead of the global span colour */
+.stApp .agn-pill-high   { color:#c62b23 !important; }
+.stApp .agn-pill-medium { color:#a36a00 !important; }
+.stApp .agn-pill-low    { color:#1e7c34 !important; }
 
 .agn-dot {
   width: 7px; height: 7px; border-radius: 50%;
@@ -608,8 +624,8 @@ def brand():
 <div style="display:flex;align-items:center;gap:10px;padding:4px 4px 2px;">
   <div style="width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.95rem;background:#007aff;color:#ffffff;font-weight:700;">A</div>
   <div>
-    <div style="font-family:'IBM Plex Sans';font-weight:700;font-size:.92rem;line-height:1.1;color:#1d1d1f;">ACE·GNN</div>
-    <div style="font-size:.62rem;color:#6e6e73;letter-spacing:.16em;">FRAUD OPS</div>
+    <div style="font-family:'Oswald',sans-serif;font-weight:700;font-size:.95rem;line-height:1.1;color:#f8fafc;">ACE·GNN</div>
+    <div style="font-size:.62rem;color:#94a3b8;letter-spacing:.16em;">FRAUD DETECTION</div>
   </div>
 </div>
 """,
@@ -640,19 +656,12 @@ def header(
         else ""
     )
 
+    # one line, no blank lines: Markdown ends an HTML block at a blank line and would print
+    # the remaining closing tags as text when subtitle/badge are empty
     st.markdown(
-        f"""
-<div class="agn-hero">
-  <div class="agn-hero-row">
-    <div>
-      <div class="agn-hero-kicker">{kicker}</div>
-      <h1 class="agn-hero-title">{title_html}</h1>
-      {sub}
-    </div>
-    {badge}
-  </div>
-</div>
-""",
+        f'<div class="agn-hero"><div class="agn-hero-row"><div>'
+        f'<div class="agn-hero-kicker">{kicker}</div>'
+        f'<h1 class="agn-hero-title">{title_html}</h1>{sub}</div>{badge}</div></div>',
         unsafe_allow_html=True,
     )
 

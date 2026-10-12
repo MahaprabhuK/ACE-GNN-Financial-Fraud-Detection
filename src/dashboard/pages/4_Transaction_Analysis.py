@@ -43,7 +43,7 @@ graph, model, predict_fn = get_prediction_service()
 # HEADER
 # ============================================================
 
-theme.brand()
+# theme.brand() is drawn once by app.py (st.navigation entry point)
 
 theme.header(
     kicker="TRANSACTION X-RAY",
@@ -68,7 +68,7 @@ transaction_input = st.sidebar.text_input(
 analyze_button = st.sidebar.button(
     "🩻 Run X-ray",
     type="primary",
-    use_container_width=True,
+    width="stretch",
 )
 
 
@@ -264,7 +264,7 @@ if subgraph.number_of_nodes() > 0:
             x=edge_x,
             y=edge_y,
             mode="lines",
-            line=dict(width=1, color="#d2d2d7"),
+            line=dict(width=1, color="rgba(255,255,255,0.35)"),
             hoverinfo="none",
         )
     )
@@ -306,8 +306,8 @@ if subgraph.number_of_nodes() > 0:
             textposition="top center",
             textfont=dict(
                 family="'IBM Plex Mono', monospace",
-                size=9,
-                color="#6e6e73",
+                size=10,
+                color="#94a3b8",
             ),
             marker=dict(
                 size=node_size,
@@ -325,12 +325,17 @@ if subgraph.number_of_nodes() > 0:
     figure.update_layout(
         height=540,
         margin=dict(l=10, r=10, t=20, b=10),
-        paper_bgcolor="rgba(245,245,247,0.5)",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        showlegend=False,
     )
+    # positions are a layout, not data: hide the axes
+    figure.update_xaxes(visible=False)
+    figure.update_yaxes(visible=False)
 
     st.plotly_chart(
         figure,
-        use_container_width=True,
+        width="stretch",
     )
 
     st.markdown(
@@ -354,15 +359,15 @@ theme.section("interpretation")
 interpretations = {
     1: (
         "Low structural complexity — ACE kept the lens tight at "
-        "**1 hop**. The verdict rests on immediate neighbours only."
+        "<b>1 hop</b>. The verdict rests on immediate neighbours only."
     ),
     2: (
-        "Moderate complexity — ACE widened to **2 hops** to capture "
+        "Moderate complexity — ACE widened to <b>2 hops</b> to capture "
         "second-order flow before deciding."
     ),
     3: (
         "High complexity — this neighbourhood is tangled. ACE pushed "
-        "to **3 hops**, giving the GNN the widest evidence window."
+        "to <b>3 hops</b>, giving the GNN the widest evidence window."
     ),
 }
 
